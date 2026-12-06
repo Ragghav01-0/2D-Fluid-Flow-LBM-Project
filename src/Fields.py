@@ -7,6 +7,7 @@ parser.add_argument("--tau_s", type=float, default=0.884)
 parser.add_argument("--ny", type=int, default=256)
 parser.add_argument("--ux", type=float, default=0.05)
 parser.add_argument("--severity", type=float, default=0.0)
+parser.add_argument("--max_steps", type=int, default=600000)
 args = parser.parse_args()
 
 assert 0.7 <= args.tau_s <= 1.5, f" tau_s is {args.tau_s}, which is below the limit and would cause NaN crashes"
@@ -109,7 +110,7 @@ check_interval = 1000    # steps between dp/WSS measurements
 plateau_window = 10      # last N checks (10,000 steps)
 plateau_tol = 1e-3
 min_steps = 20000
-max_steps = 600000       # cap: run is flagged NOT converged
+max_steps = args.max_steps       # cap: run is flagged NOT converged
 
 # Reynolds number, kinematic viscosity, tau - uncomment if using SRT collision kernel
 u_mean = (2.0/3.0) * ux_target
