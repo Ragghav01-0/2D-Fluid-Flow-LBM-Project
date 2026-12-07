@@ -125,3 +125,5 @@ if status=="CONVERGED" and log_count:
     print(f"[Timer] Average MLUPS: {avg_mlups:.3f}")
     print(f"[Timer] Simulation Time: {total_run_time:.2f}")
     print("=" * 90)
+
+save_record(status, history, use_peak, severity, total_run_time)
