@@ -22,7 +22,8 @@ def measure(peak):
 
 # Saves the run: the (step, dp, wss) history and one line in runs.csv
 def save_record(status, history, use_peak, severity, total_run_time):
-    os.makedirs("../Results", exist_ok=True)
+    for d in ("fields", "history", "profile"):
+        os.makedirs(f"../Results/{d}", exist_ok=True)
     run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     nan = float("nan")
 
@@ -37,9 +38,9 @@ def save_record(status, history, use_peak, severity, total_run_time):
     # Final ux(y) at the chosen x positions, one column per x position
     columns = [(nx_preBuffer - 25)]
     profiles = u.to_numpy()[columns, :, 0].T
-    np.savetxt(f"../Results/profile_{run_id}.csv", profiles, delimiter=",", header=",".join(f"ux_x{c}" for c in columns), comments="")
+    np.savetxt(f"../Results/profile/profile_{run_id}.csv", profiles, delimiter=",", header=",".join(f"ux_x{c}" for c in columns), comments="")
 
-    np.savetxt(f"../Results/history_{run_id}.csv", history, delimiter=",", header="step,dp,wss", comments="")
+    np.savetxt(f"../Results/history/history_{run_id}.csv", history, delimiter=",", header="step,dp,wss", comments="")
 
     # Test 1: profile error against the exact parabola (clear channel only; a plaque makes the profile non-parabolic)
     if severity <= 1e-9:
@@ -101,4 +102,4 @@ def save_record(status, history, use_peak, severity, total_run_time):
     print(f"  Saved to ../Results/runs.csv (run {run_id})")
 
     uy_crop = u.to_numpy()[:nx_preBuffer, :, 1]
-    np.savez_compressed(f"../Results/fields_{run_id}.npz", rho=rho_crop, ux=ux_crop, uy=uy_crop, mask=mask_crop)
+    np.savez_compressed(f"../Results/fields/fields_{run_id}.npz", rho=rho_crop, ux=ux_crop, uy=uy_crop, mask=mask_crop)

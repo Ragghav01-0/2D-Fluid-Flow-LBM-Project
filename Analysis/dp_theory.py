@@ -3,8 +3,9 @@ import matplotlib.pyplot as plt
 from common import FIGS, sweep_runs, load_fields
 
 runs = sweep_runs()
-dp0 = runs[0]["dp"]  # sweep_runs sorts by severity, so [0] is the clear run
+dp0 = runs[0]["dp"]
 s, M, R = [], [], []
+
 for r in runs:
     _, _, _, mask = load_fields(r["run_id"])
     nx, ny = mask.shape
@@ -12,6 +13,7 @@ for r in runs:
     s.append(r["severity"])
     M.append(r["dp"] / dp0)
     R.append(np.mean(((ny - 2) / h[5:nx-6]) ** 3))
+
 s, M, R = map(np.array, (s, M, R))
 
 print(f"{'s':>6} {'M':>8} {'R':>8} {'M/R':>6}")

@@ -3,6 +3,7 @@ import matplotlib.pyplot as plt
 from common import FIGS, sweep_runs, load_fields
 
 s, hx, meas, exp = [], [], [], []
+
 for r in sweep_runs():
     rho, ux, _, mask = load_fields(r["run_id"])
     fluid = (mask == 0)
@@ -11,11 +12,13 @@ for r in sweep_runs():
     col = fluid[x]
     s.append(r["severity"]); hx.append(h[x])
     meas.append((rho[x][col] * ux[x][col]).sum() / rho[x][col].mean() / h[x])
-    exp.append(2 / 3 * 0.05 * 254 / h[x])  # shortcut: 254 = H for ny=256 only
+    exp.append(2 / 3 * 0.05 * 254 / h[x])
+
 s, meas, exp = map(np.array, (s, meas, exp))
 diff = (meas / exp - 1) * 100
 
 print(f"{'s':>6} {'h':>4} {'measured':>9} {'expected':>9} {'diff%':>7}")
+
 for row in zip(s, hx, meas, exp, diff):
     print(f"{row[0]:6.4f} {row[1]:4d} {row[2]:9.5f} {row[3]:9.5f} {row[4]:+7.2f}")
 

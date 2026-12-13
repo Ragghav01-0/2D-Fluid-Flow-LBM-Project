@@ -8,12 +8,14 @@ def first(**kw):
 
 grids = [first(ny=n, tau_s=0.884, ux_target=0.05) for n in (32, 64, 128, 256)]
 print(f"{'ny':>4} {'shape err %':>12}")
+
 for r in grids:
     print(f"{r['ny']:4d} {r['shape_l2'] * 100:12.4f}")
 
 visc = [first(ny=128, tau_s=t, ux_target=0.05) for t in (0.7, 0.884, 1.0, 1.268)]
 nus = [(r["tau_s"] - 0.5) / 3 for r in visc]
 print(f"{'tau_s':>6} {'nu':>7} {'dp/nu':>8}")
+
 for r, nu in zip(visc, nus):
     print(f"{r['tau_s']:6.3f} {nu:7.4f} {r['dp'] / nu:8.5f}")
 

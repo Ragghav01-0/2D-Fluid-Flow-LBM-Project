@@ -5,7 +5,7 @@ from Fields import ux_target
 from Measurements import poiseuille_error
 
 # Newest profile written by Record.save_record (one header line, then ux(y))
-path = sorted(glob.glob('../Results/profile_*.csv'))[-1]
+path = sorted(glob.glob('../Results/profile/profile_*.csv'))[-1]
 v1 = np.loadtxt(path, delimiter=',', skiprows=1)
 height = np.arange(len(v1))
 
