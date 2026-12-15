@@ -1,0 +1,16 @@
+{
+  "grid": [
+    1024,
+    256
+  ],
+  "x_probe": 1000,
+  "tau_s": 0.884,
+  "ux_target": 0.05,
+  "steps": 34000,
+  "converged": true,
+  "rel_change": 9.968962611250191e-06,
+  "l2_relative_error": 0.02788522551561838,
+  "linf_abs_error": 0.002506360411643996,
+  "centerline_error_pct": 3.3417953351898655,
+  "runtime_s": 98.5
+}

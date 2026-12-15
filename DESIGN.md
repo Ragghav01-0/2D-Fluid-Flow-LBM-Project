@@ -55,7 +55,7 @@ typography:
     fontSize: "17px"
     fontWeight: 400
     lineHeight: 1.47
-    letterSpacing: "-0.011em"
+    letterSpacing: "0"
   label:
     fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif"
     fontSize: "13px"
@@ -86,13 +86,13 @@ components:
     backgroundColor: "{colors.accent-blue}"
     textColor: "{colors.accent-ink}"
     rounded: "{rounded.pill}"
-    padding: "0 22px"
+    padding: "0 20px"
     height: "44px"
   button-default:
     backgroundColor: "{colors.group}"
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    padding: "0 22px"
+    padding: "0 20px"
     height: "44px"
   button-ghost:
     textColor: "{colors.link-blue}"
@@ -174,7 +174,7 @@ The flow ramp is six plain hex stops held in the shader module, separate from th
 - **Headline / h1** (600, clamp 32-48px, 1.08, -0.03em): screen titles; Running uses clamp 30-42px.
 - **h2** (600, clamp 24-32px, 1.125, -0.024em) and **Title / h3** (600, 21px, 1.19): section heads, tile titles.
 - **Lede** (400, clamp 19-24px, 1.3, tertiary ink, 30ch).
-- **Body** (400, 17px, 1.47, -0.011em); row names 16px weight 500; secondary lines 14-15px.
+- **Body** (400, 17px, 1.47, no tracking; small text is never tightened); row names 16px weight 500; secondary lines 14-15px.
 - **Figure** (600, 38-84px, -0.035 to -0.045em, tabular): the Setup value, Summary result cells, Home fact strip. Callout figures are 22px weight 650 (15px compact).
 - **Label** (500, 13px, no tracking): chips, legend, step captions, tab labels (11px weight 500), plus the 13px grey technical line (`.tech`) under plain-language names.
 
@@ -185,7 +185,7 @@ The flow ramp is six plain hex stops held in the shader module, separate from th
 
 ## Layout
 
-A single centred column (max 1180px, gutter clamp 20-48px) under a sticky 48px top bar. Home is a two-column hero (copy and illustration), a four-up fact strip, a recent list and three start tiles. Setup and Running use a split: controls left, a sticky flow window right (340-440px column); below 900px it stacks and the window stops sticking. Running centres a 720px text column under a full-width window. Summary puts a wide window first, then a three-cell result strip and two columns. Below 900px the nav links collapse to a fixed bottom tab bar with 24px icons and 11px labels; the page gains bottom padding for it.
+A single centred column (max 1180px, gutter clamp 20-48px) under a sticky 48px top bar. Home is a two-column hero (the question as the headline; the illustration with a narrowing slider under it), a four-up fact strip and a recent list. Setup and Running use a split: controls left, a sticky flow window right (340-440px column); below 900px it stacks and the window stops sticking. Running centres a 720px text column under a full-width window. Summary puts a wide wipe window first (the run beside the same vessel with no blockage, calculated, on one colour scale), its slider under it, then a two-cell result strip (the blockage share moves into the title) and two columns. Below 900px the nav links collapse to a fixed bottom tab bar with 24px icons and 11px labels; the page gains bottom padding for it.
 
 Rhythm: stacks use 28px (22px inside Setup panels), rows 12-16px, list rows 52px minimum, section gaps clamp 40-80px. Corners get generous at the large end (tiles 28px).
 
@@ -200,7 +200,7 @@ Hybrid, mostly tonal. Pages are flat; depth comes from the grey group tone and h
 
 ### Shadow Vocabulary
 - **Floating** (`0 0 0 .5px rgba(0,0,0,.06), 0 12px 40px rgba(0,0,0,.14)`; dark `0 0 0 .5px rgba(255,255,255,.1), 0 16px 48px rgba(0,0,0,.7)`): popovers, dialogs, glass, toasts.
-- **Hero float** (`0 30px 80px -24px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.08)`): the Home illustration only, with a slow 10px drift and pointer tilt.
+- **Hero float** (`0 30px 80px -24px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.08)`): the Home illustration only, with a gentle pointer tilt (no idle drift).
 - **Glass** (`rgba(255,255,255,.78)` light, `rgba(29,29,31,.72)` dark, saturate 180% and blur 24px): callout pills, tag pills, popovers.
 
 ### Named Rules
@@ -217,7 +217,7 @@ Soft and rounded, scaled by size: 8px (focus, small), 12px (groups, fields, noti
 - **Primary:** accent fill, white text, 22px side padding; hover brightens 10%.
 - **Default:** control-fill grey with ink text; hover deepens the grey.
 - **Ghost:** transparent with link text, underlines on hover. Danger is red text only.
-- **Active:** scales to 0.97. Disabled: 40% opacity, not-allowed.
+- **Active:** scales to 0.97. Disabled: 40% opacity, not-allowed; a disabled primary turns neutral (control fill, tertiary ink), because a dimmed accent is unreadable on black.
 
 ### Groups and rows
 A grouped list is a grey 12px-radius block with hairline separators and 52px rows: name (500, 16px) and grey technical line left, tabular value right. Choice lists add a trailing accent checkmark on the selected row, tinted link blue. Summary lists use a two-column definition grid.
@@ -226,10 +226,10 @@ A grouped list is a grey 12px-radius block with hairline separators and 52px row
 Control-fill grey, 12px radius, 48px tall, transparent border. Focus: accent border, page-colour fill, 4px accent-soft ring. Sliders: 6px track filled with accent, 28px white thumb. Switches are 51x31 with a white thumb; ticks are 24px circles. Segmented controls: grey track, white thumb segment with a small shadow, 9px outer radius.
 
 ### Navigation
-Sticky 48px bar: brand left, centred links (14px, tertiary ink, current in ink weight 500), actions right (appearance and accent popover). Accent swatches are 28px circles with a ring on the selected one. Phone: bottom tab bar with the current tab in accent.
+Sticky 48px bar: brand (the vessel glyph on a flat accent tile, then the name) left, centred links (14px, tertiary ink, current in ink weight 500), actions right (appearance and accent popover). Accent swatches are 28px circles with a ring on the selected one. Phone: bottom tab bar with the current tab in accent.
 
 ### Flow window (signature)
-A rounded 28px canvas group: a WebGL layer shows solver colours, the vessel wall is drawn analytically in the shader from the clot parameters (a cosine profile) so it is smooth rather than blocky, and a 2D layer draws drifting streak particles. The shader blends the previous and next solver frames on the GPU every display refresh, so playback is smooth between sparse frames. The Home hero uses an analytic parabolic flow and is labelled "Illustration only". A veil (blur over ground) covers empty or loading states. Reduced motion freezes advance.
+A rounded 28px canvas group: a WebGL layer shows solver colours, the vessel wall is drawn analytically in the shader from the clot parameters (a cosine profile) so it is smooth rather than blocky, and a 2D layer draws drifting streak particles. The shader blends the previous and next solver frames on the GPU every display refresh, so playback is smooth between sparse frames. The Home hero uses an analytic parabolic flow and is labelled "Illustration only"; a slider below it sets the narrowing, the pin follows, and on load the vessel narrows once from clear to the current value (the one authored moment; reduced motion skips it). The primary button carries that value into Setup. A veil (blur over ground) covers empty or loading states. Reduced motion freezes advance.
 
 ### Callouts
 Glass pills tied to a white pin with an accent ring by a 1px leader. Home and Setup use the full label (22px figure plus a 12px caption). Running and Summary use compact pins: a 10px pin and the figure only, and the label opens on hover or keyboard focus. Pins pop in with a staggered exponential ease-out.
@@ -238,7 +238,7 @@ Glass pills tied to a white pin with an accent ring by a 1px leader. Home and Se
 Setup steps are 4px segments (done at 45% accent, current solid). Running progress is a four-step track of 20px dots (done filled with a tick, active pulsing) and a 4px accent bar. Meters are 6px with ok, warn and critical fills.
 
 ### Dialogs, toasts, notices
-Dialogs use the page colour at 94% with a 30px blur, 18px radius, a 32% black scrim. Toasts are an ink-coloured pill. Notices are a group tile tinted by status. The compare view is a clipped second window with a white 2px divider and a 44px handle.
+Dialogs use the page colour at 94% with a 30px blur, 18px radius, a 32% black scrim. Toasts are an ink-coloured pill. Notices are a group tile tinted by status. The compare view is a clipped second window with a white 2px divider and a 44px white grip holding the compare icon. Summary uses the same wipe against a calculated clear vessel and can be dragged on the window itself; each side carries a corner tag that hides when its side is too narrow to hold it.
 
 ### Motion
 Three curves: `--ease` (standard, 250ms-ish UI changes), `--ease-sheet` (cubic-bezier .32,.72,0,1, an iOS sheet curve for dialogs, panels, hero entrance, switch thumbs) and `--ease-out` (cubic-bezier .22,1,.36,1, exponential, no overshoot, for pins, pills, thumbs and swatches). Durations 150ms fast, 260ms medium; entrances run 380-900ms. Screens fade up 6px on entry. Reduced motion collapses all durations.
@@ -263,7 +263,6 @@ Three curves: `--ease` (standard, 250ms-ish UI changes), `--ease-sheet` (cubic-b
 - **Don't** add flow colours in only one of the three places the ramp lives.
 
 ### Not canonized (defects the build carries)
-- The compare handle draws its grip with the text glyphs "‹ ›" rather than an inline icon; do not copy it for new controls.
 - Several controls carry accent-ring or white values as literals (pin ring, slider thumbs, `#000` start tile) rather than tokens; they are not an invitation for more.
 - Inter is the detector's remaining overused-font finding; it is kept only as the fallback behind the system stack.
 - Late fixes (Running bar aligned to the text column, Running warnings container hiding when empty, phone Running crop verified on a phone-width load) were checked by the build thread but not re-scored by the reviewer; treat them as fixed, unreviewed.

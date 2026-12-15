@@ -23,7 +23,7 @@ export function mount(el, ctx) {
   const veil = h('div', { class: 'veil' }, h('div', {}, h('b', {}, 'Getting ready'), h('p', { class: 'small muted' }, 'The first start takes a few seconds while the solver warms up.')));
   const phaseTag = h('span', { class: 'stage-phase' }, 'Starting up');
   stage.el.append(veil);
-  const zoom = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'View' }, [['whole', 'Whole vessel'], ['close', 'Close-up']].map(([v, l]) =>
+  const zoom = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'View' }, [['whole', 'Whole channel'], ['close', 'Close-up']].map(([v, l]) =>
     h('button', { role: 'radio', 'aria-checked': String((v === 'close') === closeup), onclick: () => { closeup = v === 'close'; [...zoom.children].forEach(x => x.setAttribute('aria-checked', String(x.textContent === l))); const [x0, sp] = closeup ? closeView() : [0, 1]; stage.setView(x0, sp); } }, l)));
   const title = h('h1', {}, 'Running'), narrative = h('p', { class: 'lede', style: 'max-width:none;font-size:19px' });
   const track = h('ol', { class: 'track' }, TRACK.map(n => h('li', {}, n)));
@@ -50,7 +50,7 @@ export function mount(el, ctx) {
     cards.step.textContent = t.step.toLocaleString(); cards.ft.textContent = t.ft.toFixed(2); cards.speed.textContent = t.mlups ? `${t.mlups.toFixed(0)} MLUPS` : '—';
     const [, name, text] = phaseFor(t.ft); narrative.textContent = text; phaseTag.textContent = name;
     const pi = phaseIdx(t.ft); [...track.children].forEach((li, i) => { li.className = i < pi ? 'done' : i === pi ? 'active' : ''; });
-    sparkline(dpSpark, S.series.dp, css('--accent')); sparkline(resSpark, S.series.res, '#ff6482');
+    sparkline(dpSpark, S.series.dp, css('--accent')); sparkline(resSpark, S.series.res, css('--ink-3'));
     const st = (S.state.settings || {}).stop || { mode: 'converge' }; let p = null;
     if (st.mode === 'steps') p = t.step / st.steps;
     else if (st.mode === 'converge') p = clamp((Math.log10(0.4) - Math.log10(Math.max(t.residual, 1e-12))) / (Math.log10(0.4) + 5), 0, 0.99);
@@ -60,7 +60,7 @@ export function mount(el, ctx) {
   function paintMark() {                                   // the live callout follows the fastest liquid; updated in place, so it never re-animates
     const now = performance.now(); if (now - lastMark < 350) return; lastMark = now;
     const pk = stage.peak(), ux = (S.state.settings || {}).ux_target; if (!pk || !ux) return;
-    stage.updateCallouts([{ x: pk.x, y: pk.y, figure: `${(pk.v / (1.5 * ux)).toFixed(1)}×`, label: 'faster than a clear vessel, so far' }]);
+    stage.updateCallouts([{ x: pk.x, y: pk.y, figure: `${(pk.v / (1.5 * ux)).toFixed(1)}×`, label: 'faster than a clear channel, so far' }]);
   }
   function paintState() {
     if (S.state.settings) { stage.setClot(S.state.settings.clot); if (closeup) stage.setView(...closeView()); }

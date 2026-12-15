@@ -161,7 +161,7 @@ TODO: screenshots once the web app exists
 - **Purpose:** An educational interface for exploring how a vessel narrowing affects simulated flow. Users can configure a blockage, watch the flow develop, review and compare recent runs, download run data, and read short lessons about the model and its results.
 - **Audience:** Students, teachers, and science-fair audiences is what it is made for, and expert settings and downloadable data are also available for users who want more detail.
 - **Status:** The current interface is `web_v3`, backed by the local Python service in `web/`. A browser opened on this computer can run the solver locally. A hosted or otherwise non-local copy uses the clearly labelled Demo instead; its results are simulated and are not solver output.
-- **Run history:** The app retains the three most recent runs. Completed local runs include a summary, flow profile, final fields, and a final flow image; Demo runs cannot be downloaded.
+- **Run history:** The app retains the seven most recent runs. Completed local runs include a summary, flow profile, final fields, and a final flow image; Demo runs cannot be downloaded.
 - **Not clinical:** This is a simplified educational model, not a medical tool. Results are approximate trends, not patient-specific predictions; the interface labels estimates accordingly.
 - **Implementation constraints:** The web service wraps the solver in `src/` without editing it. The browser communicates with the service using its WebSocket/HTTP protocol, and frame streaming is designed not to slow the solver (the benchmark target is less than 2% MLUPS overhead).
 
@@ -174,7 +174,7 @@ Browser (web_v3: ES modules; WebGL2 renders the flow)
    ^  WebSocket: JSON control/telemetry + binary flow frames
    |  HTTP: front-end files and completed-run downloads
    v
-web/server.py   binds to 127.0.0.1; serves the UI, manages one active run and keeps the last 3 runs
+web/server.py   binds to 127.0.0.1; serves the UI, manages one active run and keeps the last 7 runs
    ^  private process pipe: JSON messages + frames; newest frame only
    v
 web/worker.py   fresh process per run; configures settings, steps the solver, saves run outputs
@@ -233,7 +233,7 @@ python -m web --port 9000 --no-browser
 ### 11.3 Folders created at run time
 | Path | Contents | Git |
 |------|----------|-----|
-| `web/runs/` | the last 3 runs, plus `baselines.json` | ignored |
+| `web/runs/` | the last 7 runs, plus `baselines.json` | ignored |
 | `.venv/` | Python environment | ignored |
 
 ## 12. Web Protocol (fixed)
@@ -309,7 +309,7 @@ TODO (confirm field lists against `web/server.py` when the protocol is next touc
 | `fields.npz` | `u`, `rho`, `mask` |
 | `final_frame.bin` | last frame in browser format |
 
-- Only the last 3 runs are kept; failed runs are not saved.
+- Only the last 7 runs are kept; failed runs are not saved.
 - Run IDs are timestamps; a second run in the same second gets a `-2`, `-3` suffix.
 
 ### 14.3 Failures
@@ -346,7 +346,7 @@ TODO (confirm field lists against `web/server.py` when the protocol is next touc
   | Setup | three-step wizard for the clot and run-length settings; collapsed Expert panel |
   | Running | live flow, phase track, system-warning lamp, Pause / Stop |
   | Summary | opens when a run ends: three big results, final flow picture, Download data |
-  | History | last 3 runs, with Compare |
+  | History | last 7 runs, with Compare |
   | Guide | lesson sheets on reading colours and numbers |
 - **Smoothness:** frames are blended on the GPU between the previous and next frame.
 - **Accessibility:** keyboard operable, light and dark themes, reduced-motion respected, works at phone width. TODO (record what was actually tested)

@@ -26,6 +26,6 @@ export function icon(name, size) {
 /** The brand mark: a vessel with a squeeze, drawn as two soft shapes. */
 export function mark() {
   const e = document.createElementNS(NS, 'svg'); e.setAttribute('viewBox', '0 0 32 32'); e.setAttribute('aria-hidden', 'true');
-  e.innerHTML = '<defs><linearGradient id="mk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5e5ce6"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient></defs><rect x="1" y="1" width="30" height="30" rx="9" fill="url(#mk)"/><path d="M5 11c5 0 6 3 11 3s6-3 11-3M5 21c5 0 6-3 11-3s6 3 11 3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>';
+  e.innerHTML = '<rect x="1" y="1" width="30" height="30" rx="9" style="fill:var(--accent)"/><path d="M5 11c5 0 6 3 11 3s6-3 11-3M5 21c5 0 6-3 11-3s6 3 11 3" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>';
   return e;
 }

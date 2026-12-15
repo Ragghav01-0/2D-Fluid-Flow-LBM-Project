@@ -97,12 +97,12 @@ def validate(tau: float, ux: float, c: Clot) -> list[str]:
     if not SEVERITY_RANGE[0] <= c.severity <= SEVERITY_RANGE[1]:
         p.append(f"severity must be between {SEVERITY_RANGE[0]:.0%} and {SEVERITY_RANGE[1]:.0%}")
     if not LENGTH_RANGE[0] <= c.length <= LENGTH_RANGE[1]:
-        p.append(f"clot length must be between {LENGTH_RANGE[0]} and {LENGTH_RANGE[1]} nodes")
+        p.append(f"bump length must be between {LENGTH_RANGE[0]} and {LENGTH_RANGE[1]} nodes")
     if throat_speed(ux, c.severity) > THROAT_SPEED_MAX:
         p.append("The liquid would move too fast through the narrow part for this solver; lower the inlet speed or the blockage")
     lo, hi = location_range(c.length)
     if not lo <= c.location <= hi:
-        p.append(f"clot location must be between {lo:.2f} and {hi:.2f} for this length")
+        p.append(f"bump location must be between {lo:.2f} and {hi:.2f} for this length")
     return p
 
 

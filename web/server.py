@@ -33,7 +33,7 @@ ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent.parent / "web_v3"
 SPLASH = Path(__file__).resolve().parent / "splash.sh"
 RUNS = Path(__file__).resolve().parent / "runs"
-KEEP_RUNS = 3
+KEEP_RUNS = 7
 BASELINES = RUNS / "baselines.json"       # measured clear-vessel pressure drops, keyed by tau and inlet speed
 BUSY = ("preparing", "running", "paused", "measuring")
 DOWNLOADABLE = ("summary.json", "settings.json", "profile_ux.csv", "fields.npz", "final_frame.bin")
@@ -53,8 +53,8 @@ def explain_failure(err: dict, settings: dict) -> dict:
                  "tau_s": max(s["tau_s"], physics.DEFAULT_TAU)}
     why = {4: "The numbers inside the simulation stopped making sense (they became invalid).",
            2: "Part of the simulation went out of range and could not recover."}.get(code, "The simulation became unstable.")
-    return {"title": "The simulation became unstable", "message": why + " This usually means the vessel is blocked too much "
-            "or the blood is moving too fast for the model. Try a gentler setting.", "suggested": suggested,
+    return {"title": "The simulation became unstable", "message": why + " This usually means the channel is blocked too much "
+            "or the fluid is moving too fast for the model. Try a gentler setting.", "suggested": suggested,
             "technical": err, "code": code}
 
 

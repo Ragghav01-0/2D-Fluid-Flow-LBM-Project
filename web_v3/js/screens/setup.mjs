@@ -19,9 +19,9 @@ export function mount(el, ctx) {
 
   // ---- the flow window (left, stays put)
   const stage = new FlowStage({ mode: 'frames', ink: false, view: [0, 1] });
-  const zoom = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'View' }, [['close', 'Close-up'], ['whole', 'Whole vessel']].map(([v, l]) =>
+  const zoom = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'View' }, [['whole', 'Whole channel'], ['close', 'Close-up']].map(([v, l]) =>
     h('button', { role: 'radio', 'aria-checked': String(v === (closeup ? 'close' : 'whole')), onclick: () => { closeup = v === 'close'; [...zoom.children].forEach(b => b.setAttribute('aria-checked', String(b.textContent === l))); frame(); } }, l)));
-  const slot = h('div', { class: 'stage-slot' }, stage.el, h('div', { class: 'stage-bar' }, h('span', { class: 'stage-phase' }, 'Your vessel, before the flow'), zoom), h('p', { class: 'small muted', style: 'margin-top:14px' }, 'A side view of the vessel, with liquid flowing from left to right. The gray shape is the blockage.'));
+  const slot = h('div', { class: 'stage-slot' }, stage.el, h('div', { class: 'stage-bar' }, h('span', { class: 'stage-phase' }, 'Your channel, before the flow'), zoom), h('p', { class: 'small muted', style: 'margin-top:14px' }, 'A side view of the channel, with fluid flowing from left to right. The gray shape is the bump that narrows it.'));
 
   // ---- the panel (right)
   const stepsEl = h('ol', { class: 'steps', 'aria-label': 'Progress' });
@@ -44,14 +44,14 @@ export function mount(el, ctx) {
   function stepBlockage() {
     const n = h('div', { class: 'n' }), w = h('div', { class: 'w' }), loc = h('span', { class: 'muted nums' });
     const paint = () => { n.textContent = `${Math.round(d.severity * 100)}%`; w.textContent = severityWord(d.severity); const [lo, hi] = locationRange(d.length); loc.textContent = `${Math.round(d.location * 100)}% of the way along`; return [lo, hi]; };
-    const sev = rng(0, Math.round(limits.severity[1] * 100), 1, Math.round(d.severity * 100), v => { d.severity = v / 100; paint(); frame(); }, 'Stenosis severity, percent of the vessel blocked');
+    const sev = rng(0, Math.round(limits.severity[1] * 100), 1, Math.round(d.severity * 100), v => { d.severity = v / 100; paint(); frame(); }, 'Blockage fraction, percent of the channel blocked');
     const [lo0, hi0] = locationRange(d.length);
-    const loc_ = rng(0, 1000, 1, Math.round((d.location - lo0) / (hi0 - lo0) * 1000), v => { const [lo, hi] = locationRange(d.length); d.location = lo + v / 1000 * (hi - lo); paint(); frame(); }, 'Where along the vessel');
+    const loc_ = rng(0, 1000, 1, Math.round((d.location - lo0) / (hi0 - lo0) * 1000), v => { const [lo, hi] = locationRange(d.length); d.location = lo + v / 1000 * (hi - lo); paint(); frame(); }, 'Where along the channel');
     paint();
-    return [h('h2', { class: 'panel-title' }, 'How blocked is the vessel?'),
-      h('div', {}, h('div', { class: 'bigval' }, n, w), sev, h('p', { class: 'tech', style: 'margin-top:6px' }, 'The share of the vessel width blocked at its narrowest point. Words like "Mild" are our own rough labels.')),
+    return [h('h2', { class: 'panel-title' }, 'How blocked is the channel?'),
+      h('div', {}, h('div', { class: 'bigval' }, n, w), sev, h('p', { class: 'tech', style: 'margin-top:6px' }, 'The share of the channel height blocked at its narrowest point. Words like "Mild" are our own rough labels.')),
       h('div', {}, h('label', { class: 'field-label' }, 'Shape'), seg([['one', 'One wall'], ['sym', 'Both walls']], d.symmetric ? 'sym' : 'one', v => { d.symmetric = v === 'sym'; frame(); })),
-      h('div', {}, h('div', { class: 'row between', style: 'margin-bottom:2px' }, h('label', { class: 'field-label', style: 'margin:0' }, 'Where along the vessel?'), loc), loc_),
+      h('div', {}, h('div', { class: 'row between', style: 'margin-bottom:2px' }, h('label', { class: 'field-label', style: 'margin:0' }, 'Where along the channel?'), loc), loc_),
       h('div', { class: 'panel-foot' }, h('span'), h('button', { class: 'btn primary lg', onclick: () => go(1) }, 'Next'))];
   }
   function stepLength() {
@@ -78,8 +78,8 @@ export function mount(el, ctx) {
     const validate = () => { const p = [];
       if (!(d.tau_s >= limits.tau[0] && d.tau_s <= limits.tau[1])) p.push(`τ must be between ${limits.tau[0]} and ${limits.tau[1]}.`);
       if (!(d.ux_target >= limits.ux[0] && d.ux_target <= limits.ux[1])) p.push(`Inlet speed must be between ${limits.ux[0]} and ${limits.ux[1]}.`);
-      if (!(d.length >= limits.length[0] && d.length <= limits.length[1])) p.push(`Clot length must be between ${limits.length[0]} and ${limits.length[1]}.`);
-      if (throat() > limits.throat_speed_max) p.push('The liquid would move too fast through the narrow part for this solver. Lower the inlet speed or the blockage in Expert settings.');
+      if (!(d.length >= limits.length[0] && d.length <= limits.length[1])) p.push(`Bump length must be between ${limits.length[0]} and ${limits.length[1]}.`);
+      if (throat() > limits.throat_speed_max) p.push('The fluid would move too fast through the narrow part for this solver. Lower the inlet speed or the blockage in Expert settings.');
       return p; };
     const refresh = () => {
       const label = d.stop.mode === 'converge' ? 'Until it settles' : d.stop.mode === 'manual' ? 'Until I stop it' : d.stop.steps && !d.stop.size ? `${d.stop.steps.toLocaleString()} steps` : SIZES.find(s => s[0] === d.stop.size)?.[1] || 'Medium';
@@ -88,7 +88,7 @@ export function mount(el, ctx) {
       const open = throatOpen(clot()), nu = (d.tau_s - .5) / 3;
       kv.textContent = `ν ${nu.toFixed(4)} · Reynolds ${(d.ux_target * open / nu).toFixed(0)} at the throat · about ${Math.round(estSteps()).toLocaleString()} steps`;
       lopSet.hidden = d.symmetric; lopTxt.textContent = `${Math.round((1 + d.lopsided) / 2 * 100)}% top, ${Math.round((1 - d.lopsided) / 2 * 100)}% bottom`;
-      const p = validate(), warn = [throat() > limits.throat_speed_warn ? 'The flow through the narrow part will be very fast; the run may become unstable.' : null, d.tau_s < .78 ? 'A thin liquid (low τ) is less stable.' : null].filter(Boolean);
+      const p = validate(), warn = [throat() > limits.throat_speed_warn ? 'The flow through the narrow part will be very fast; the run may become unstable.' : null, d.tau_s < .78 ? 'A low viscosity (low τ) is less stable.' : null].filter(Boolean);
       notes.replaceChildren(...p.map(t => h('div', { class: 'notice bad' }, t)), ...warn.map(t => h('div', { class: 'notice warn' }, t))); gate(p); frame();
     };
     const gate = (p = validate()) => {
@@ -103,7 +103,7 @@ export function mount(el, ctx) {
     runBtn.onclick = () => A.startRun({ ...clot(), tau_s: d.tau_s, ux_target: d.ux_target, stop: d.stop });
     const adv = h('details', { class: 'adv', open: d.tau_s !== S.hello.defaults.tau_s || d.ux_target !== S.hello.defaults.ux_target || d.length !== S.hello.defaults.length || !!d.stop.steps },
       h('summary', {}, 'Expert settings'),
-      set(`Relaxation time τ`, tauIn, `${limits.tau[0]} to ${limits.tau[1]}. How thick the liquid is; 0.884 is the tested blood-like setting.`), set('Inlet speed', uxIn, `${limits.ux[0]} to ${limits.ux[1]}, in lattice units.`), set('Clot length', lenIn, `${limits.length[0]} to ${limits.length[1]} nodes.`), lopSet,
+      set(`Relaxation time τ`, tauIn, `${limits.tau[0]} to ${limits.tau[1]}. Sets the viscosity, ν = (τ − 0.5)/3; 0.884 is the setting used in our verification tests.`), set('Inlet speed', uxIn, `${limits.ux[0]} to ${limits.ux[1]}, in lattice units.`), set('Bump length', lenIn, `${limits.length[0]} to ${limits.length[1]} nodes.`), lopSet,
       set('Exact steps', stepsIn, 'Leave empty to use the run length from the last step.'), kv);
     ctx._gate = gate; refresh();
     return [h('h2', { class: 'panel-title' }, 'Ready to run'), sum, adv, notes, h('div', { style: 'display:grid;gap:10px' }, runBtn, runNote),

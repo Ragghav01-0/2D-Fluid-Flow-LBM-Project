@@ -80,4 +80,4 @@ echo "Running at $URL"
 if ! "$OPEN" "$URL" 2>/dev/null; then
   echo "Could not open a browser. Open the address above yourself."
 fi
-echo "Stop it with: ./open_website.sh stop"
+echo "Stop it with: ./run.sh stop"

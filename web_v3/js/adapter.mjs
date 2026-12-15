@@ -62,7 +62,7 @@ export function createAdapter() {
       if (m.type === 'status') { demoState = { ...demoState, state: m.state, step: m.step }; return emit('state', { type: 'state', ...demoState }); }
       if (m.type === 'done') {
         demo = null; demoState = { ...demoState, state: 'finished' };
-        demoHistory = [{ id, settings: s, summary: m.summary }, ...demoHistory].slice(0, 3);
+        demoHistory = [{ id, settings: s, summary: m.summary }, ...demoHistory].slice(0, 7);      // same as KEEP_RUNS in web/server.py
         demoCool = { until: Date.now() + 8000 };
         emit('finished', { type: 'finished', run_id: id, summary: m.summary, settings: s, history: demoHistory });
         return emit('state', { type: 'state', ...demoState });
