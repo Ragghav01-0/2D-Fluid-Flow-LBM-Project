@@ -11,7 +11,7 @@ export function demoFrame(settings, ramp = 1) {
   const data = new Float32Array(W * Hh); let vmax = 1e-6;
   for (let i = 0; i < W; i++) {
     const b = bump(c, (i + 0.5) / W * NX), lo = bot * b / INTERIOR, hi = 1 - top * b / INTERIOR, wd = hi - lo;
-    const uMax = 1.5 * ux * ramp / wd;
+    const uMax = ux * ramp / wd;
     for (let j = 0; j < Hh; j++) {
       const y = 1 - (j + 0.5) / Hh;
       if (y < lo || y > hi) { data[j * W + i] = NaN; continue; }
@@ -29,9 +29,9 @@ export function demoSummary(settings, steps, reason) {
   const speedUp = 1 / open, effort = Math.pow(open, -2.6);
   return { reason, steps, flow_throughs: steps * ux / NX, residual: reason === 'converged' ? 9e-6 : 4e-4, elapsed_s: 12,
     avg_mlups: null, overall_mlups: null, severity: 1 - open, open_rows_at_throat: throatOpen(c),
-    peak_speed: 1.5 * ux * speedUp, peak_speed_x: Math.round(c.location * NX), speed_up: speedUp,
-    speed_over_inlet: 1.5 * speedUp, dp: 0.0023 * effort, dp_baseline: 0.0023, effort_ratio: effort, effort_basis: 'measured',
-    reynolds: ux * INTERIOR / ((settings.tau_s - 0.5) / 3) };
+    peak_speed: ux * speedUp, peak_speed_x: Math.round(c.location * NX), speed_up: speedUp,
+    speed_over_inlet: speedUp, dp: 0.00081 * effort, dp_baseline: 0.00081, effort_ratio: effort, effort_basis: 'measured',
+    reynolds: (2 / 3 * ux) * INTERIOR / ((settings.tau_s - 0.5) / 3) };
 }
 
 /** A fake run: emits the same events the live server does, on a timer. */
@@ -50,7 +50,7 @@ export class DemoRun {
     this.step += this.perTick;
     const ft = this.step * this.s.ux_target / NX, ramp = 1 - Math.exp(-ft / 0.5);
     const residual = Math.max(0.4 * Math.exp(-ft / 0.45), 8e-6);
-    this.emit({ type: 'telemetry', step: this.step, ft, residual, dp: 0.0023 * Math.pow(throatOpen(this.s.clot) / INTERIOR, -2.6) * ramp,
+    this.emit({ type: 'telemetry', step: this.step, ft, residual, dp: 0.00081 * Math.pow(throatOpen(this.s.clot) / INTERIOR, -2.6) * ramp,
                 peak_u: 0.075 * ramp, peak_wss: null, mlups: null });
     this.emit({ type: 'frame', frame: demoFrame(this.s, ramp) });
     if (this.stopped) return;

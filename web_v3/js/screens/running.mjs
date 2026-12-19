@@ -60,7 +60,7 @@ export function mount(el, ctx) {
   function paintMark() {                                   // the live callout follows the fastest liquid; updated in place, so it never re-animates
     const now = performance.now(); if (now - lastMark < 350) return; lastMark = now;
     const pk = stage.peak(), ux = (S.state.settings || {}).ux_target; if (!pk || !ux) return;
-    stage.updateCallouts([{ x: pk.x, y: pk.y, figure: `${(pk.v / (1.5 * ux)).toFixed(1)}×`, label: 'faster than a clear channel, so far' }]);
+    stage.updateCallouts([{ x: pk.x, y: pk.y, figure: `${(pk.v / ux).toFixed(1)}×`, label: 'faster than a clear channel, so far' }]);
   }
   function paintState() {
     if (S.state.settings) { stage.setClot(S.state.settings.clot); if (closeup) stage.setView(...closeView()); }

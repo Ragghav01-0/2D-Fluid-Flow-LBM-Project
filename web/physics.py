@@ -1,6 +1,7 @@
 """Clot geometry, settings limits and result metrics. Pure NumPy: no Taichi import, so it is cheap to test.
 
-Grid size is fixed by the engine (src/Fields.py): 1024 x 256, wall rows at y = 0 and y = ny - 1.
+Grid size is fixed by the engine (src/Fields.py): a 1024 x 256 vessel (plus a 60-node outlet buffer the web side crops
+off), wall rows at y = 0 and y = ny - 1. The engine's inlet speed is the CENTRELINE speed: the mean is 2/3 of it.
 """
 from __future__ import annotations
 
@@ -121,7 +122,7 @@ def viscosity(tau: float) -> float:
 
 
 def reynolds(tau: float, ux: float, open_rows: int = INTERIOR) -> float:
-    return ux * open_rows / viscosity(tau)
+    return (2 / 3 * ux) * open_rows / viscosity(tau)      # mean speed, as the engine reports it
 
 
 def flow_through_steps(ux: float) -> int:
@@ -130,15 +131,15 @@ def flow_through_steps(ux: float) -> int:
 
 
 def clear_vessel_dp(tau: float, ux: float, x_in: int, x_out: int) -> float:
-    """Fully developed 2D channel: dp = 12 nu U L / H^2, with U the mean speed (the inlet speed)."""
-    return 12 * viscosity(tau) * ux * (x_out - x_in) / INTERIOR ** 2
+    """Fully developed 2D channel: dp = 12 nu U L / H^2, with U the mean speed (2/3 of the inlet speed)."""
+    return 12 * viscosity(tau) * (2 / 3 * ux) * (x_out - x_in) / INTERIOR ** 2
 
 
-#: Measured clear-vessel pressure drop (converged, severity 0) for the engine's default settings. The straight-channel
-#: formula is ~1.9x too low on this grid because the flow is still developing along the vessel, so the comparison uses a
-#: measured baseline; other settings get their own baseline run (see server.baseline_for).
-DEFAULT_BASELINE_DP = 0.0023238658905029297
-PEAK_OVER_MEAN_CLEAR = 1.5     # a developed parabolic profile peaks at 1.5x its mean speed
+#: Measured clear-vessel pressure drop (severity 0, 600k steps) for the engine's default settings, with the Zou-He
+#: outlet. The straight-channel formula agrees to ~1%; the measured baseline is still used (other settings get their own
+#: baseline run, see server.baseline_for).
+DEFAULT_BASELINE_DP = 0.0008091529210408528
+PEAK_OVER_MEAN_CLEAR = 1.0     # the engine's inlet speed is the centreline speed, so a clear vessel peaks at the inlet speed
 
 
 def baseline_key(tau: float, ux: float) -> str:
@@ -180,7 +181,7 @@ def compute_metrics(u: np.ndarray, rho: np.ndarray, mask: np.ndarray, tau: float
         "dp": dp,
         "dp_baseline": baseline_dp,
         "effort_ratio": effort,
-        "effort_basis": basis,                              # "formula" = rough (about 2x too high), UI labels it
+        "effort_basis": basis,                              # "formula" = rough estimate, UI labels it
         "reynolds": reynolds(tau, ux),
     }
 

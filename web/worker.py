@@ -1,7 +1,9 @@
 """One simulation run in its own process.  Usage:  python web/worker.py <config.json>
 
 The engine in ../src is not edited. Taichi bakes the Python globals a kernel reads in at compile time, so the settings
-are written onto the ``Fields`` module BEFORE the kernel modules are imported (each does ``from Fields import *``).
+are handed to ``Fields`` (it reads ``--tau_s`` / ``--ux`` from sys.argv) BEFORE the kernel modules are imported (each does
+``from Fields import *``). The engine's grid is the 1024-wide vessel plus a 60-node outlet buffer; everything the browser
+and the metrics see is cropped to the vessel.
 Messages go to the server over a private copy of stdout (the pipe protocol in protocol.py); the real stdout is pointed at
 stderr so Taichi's own banner cannot corrupt the stream.
 
@@ -26,7 +28,7 @@ sys.path.insert(0, str(ROOT))
 
 from web import physics, protocol  # noqa: E402  (after sys.path)
 
-FRAME_DS = 2                 # 1024x256 -> 512x128
+FRAME_DS = 2                 # 1024x256 vessel -> 512x128
 TELEMETRY_EVERY = 0.25       # seconds
 CONV_INTERVAL = 250          # steps between convergence checks (same as the engine's `interval`)
 
@@ -76,17 +78,6 @@ class Mailbox:
             self.cv.notify_all()
 
 
-def apply_settings(F, cfg: dict) -> None:
-    """Overwrite engine globals; must run before the kernel modules are imported."""
-    tau = float(cfg["tau_s"])
-    F.tau_s = tau
-    F.tau_a = 0.5 + F.lambda_magic / (tau - 0.5)
-    F.omega_s = 1.0 / F.tau_s
-    F.omega_a = 1.0 / F.tau_a
-    F.ux_target = float(cfg["ux_target"])
-    F.lattice_viscosity = (1.0 / 3.0) * (tau - 0.5)
-
-
 def main(cfg_path: str) -> int:
     cfg = json.loads(Path(cfg_path).read_text())
     out_fd = os.dup(1)
@@ -94,23 +85,38 @@ def main(cfg_path: str) -> int:
     out = Out(out_fd)
     out.json({"type": "status", "state": "preparing", "step": 0})
 
-    import Fields as F                      # ti.init(arch=ti.cpu) happens here
-    apply_settings(F, cfg)
+    sys.argv = [sys.argv[0], "--tau_s", str(float(cfg["tau_s"])), "--ux", str(float(cfg["ux_target"]))]
+    import Fields as F                      # reads sys.argv; ti.init(arch=ti.cpu) happens here
     ti = F.ti
     from Initialization import initial_fluid
     from Macro import macro_update
     from Swap import swap
     from Zou_he_inlet import zou_he_inlet
-    from Zero_Gradient_Outlet import zero_gradient_outlet
-    from TRT_and_Stream import trt_and_stream
-    from Convergence_Checker import Convergence_Checker
+    from Zou_he_outlet import zou_he_outlet
+    from TRT_and_Stream import stream as stream_step, collide
+    from Measurements import has_plateaued, severity_from_mask
+    from Record import measure
 
-    nx, ny = F.nx, F.ny
+    @ti.kernel
+    def Convergence_Checker():                 # the engine dropped this kernel; same body as before
+        F.max_diff[None] = 0.0
+        F.max_vel[None] = 0.0
+        for I in ti.grouped(F.u):
+            F.u_mag_old[I] = F.u_mag[I]
+            m = F.u[I].norm()
+            F.u_mag[I] = m
+            ti.atomic_max(F.max_diff[None], ti.abs(m - F.u_mag_old[I]))
+            ti.atomic_max(F.max_vel[None], m)
+
+    nx, ny = F.nx_preBuffer, F.ny            # the vessel; the engine grid (F.nx) adds an outlet buffer
     assert (nx, ny) == (physics.NX, physics.NY), "engine grid changed; update web/physics.py"
     tau, ux = float(cfg["tau_s"]), float(cfg["ux_target"])
     clot = physics.Clot(**cfg["clot"])
     mask_np = physics.build_mask(clot)
-    F.mask.from_numpy(mask_np)
+    mask_full = np.zeros((F.nx, ny), dtype=np.float32)
+    mask_full[:, 0] = mask_full[:, ny - 1] = 1
+    mask_full[:nx] = mask_np
+    F.mask.from_numpy(mask_full)
     initial_fluid()
 
     # ---- frame extraction (new code, read-only on the engine's fields)
@@ -194,9 +200,10 @@ def main(cfg_path: str) -> int:
     stop = cfg.get("stop", {"mode": "converge"})
     mode = stop.get("mode", "converge")
     step_limit = int(stop.get("steps", 0)) if mode == "steps" else int(stop.get("cap", 600_000))
-    tol = float(F.tolerance)
+    use_peak = severity_from_mask(mask_full[:nx])[0] > 0
+    history = []                                  # (step, dp, wss) every F.check_interval steps, as in the engine
 
-    nodes = nx * ny
+    nodes = F.nx * ny
     step = 0
     residual = 1.0
     mlups_ewma = None
@@ -255,9 +262,10 @@ def main(cfg_path: str) -> int:
         done = 0
         for _ in range(n):
             done += 1
-            trt_and_stream()
+            stream_step()
             zou_he_inlet()
-            zero_gradient_outlet()
+            zou_he_outlet()
+            collide()
             swap()
             macro_update()
             step += 1
@@ -267,7 +275,11 @@ def main(cfg_path: str) -> int:
                 residual = F.max_diff[None] / (F.max_vel[None] + 1e-14)
                 if F.is_unstable[None] == 1:
                     break
-                if mode == "converge" and residual < tol:
+            if mode == "converge" and step > F.ramp_steps and step % F.check_interval == 0:
+                dp_now, wss_now = measure(use_peak)
+                history.append((step, dp_now, wss_now))
+                if F.error_code[None] == 0 and has_plateaued(
+                        history, F.plateau_window, F.plateau_tol, F.min_steps):
                     converged = True
                     break
         win_steps += done
@@ -321,8 +333,8 @@ def main(cfg_path: str) -> int:
         return 1
 
     # --- save outputs and report
-    u_np = F.u.to_numpy()
-    rho_np = F.rho.to_numpy()
+    u_np = F.u.to_numpy()[:nx]
+    rho_np = F.rho.to_numpy()[:nx]
     baseline = cfg.get("baseline_dp") or physics.default_baseline_for(tau, ux)
     metrics = physics.compute_metrics(u_np, rho_np, mask_np, tau, ux, baseline)
     run_dir = Path(cfg["run_dir"])

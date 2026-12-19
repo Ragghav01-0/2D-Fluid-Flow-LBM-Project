@@ -38,7 +38,7 @@ def test_validate():
 def test_metrics_baseline():
     rho = np.ones((1024, 256), np.float32); u = np.zeros((1024, 256, 2), np.float32)
     rho[:512] += 0.01
-    m = P.compute_metrics(u, rho, P.build_mask(P.Clot(0.0)), 0.884, 0.05, baseline_dp=0.0023238658905029297)
+    m = P.compute_metrics(u, rho, P.build_mask(P.Clot(0.0)), 0.884, 0.05, baseline_dp=P.DEFAULT_BASELINE_DP)
     assert m["effort_basis"] == "measured" and abs(m["dp"] - 0.01 / 3) < 1e-6
     assert P.compute_metrics(u, rho, P.build_mask(P.Clot(0.0)), 0.6, 0.05)["effort_basis"] == "formula"
 
