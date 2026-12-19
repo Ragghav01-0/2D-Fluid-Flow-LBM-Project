@@ -62,7 +62,7 @@ export function mount(el, ctx) {
 
   // one authored moment: the channel narrows from clear to the chosen value as the page opens; a touch takes over at once
   let raf; const t0 = performance.now(), D = 1400;
-  const intro = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(2, -10 * k); show(target * e); if (k < 1) raf = requestAnimationFrame(intro); };
+  const intro = now => { const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(2, -10 * k); show(k < 1 ? target * e : target); if (k < 1) raf = requestAnimationFrame(intro); };
   dial.oninput = () => { cancelAnimationFrame(raf); pick(); };
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) raf = requestAnimationFrame(intro);
   return () => { cancelAnimationFrame(raf); stage.destroy(); };

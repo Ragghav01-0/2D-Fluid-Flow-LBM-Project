@@ -1,7 +1,7 @@
 import { h, fmtTime, fmtNum, fmtClock } from '../ui.mjs';
 import { icon } from '../icons.mjs';
 import { FlowStage } from '../stage.mjs';
-import { severityWord, NX } from '../geometry.mjs';
+import { severityWord, lubricationRatio, NX } from '../geometry.mjs';
 import { demoFrame } from '../demo.mjs';
 
 const WHY = { converged: ['The flow settled', 'ok', 'The flow stopped changing, so this is a steady picture.'],
@@ -14,7 +14,7 @@ export function results(sum) {
   return [
     { big: `${sev}%`, what: `of the channel is blocked at its tightest point. We call that ${severityWord(sum.severity).toLowerCase()}.`, tag: 'from your setting' },
     { big: `${sum.speed_up.toFixed(1)}×`, what: sum.speed_up > 1.15 ? 'faster at the tightest point than the fastest fluid in a clear channel, so the fluid is squeezed into a jet.' : 'about the same peak speed as a clear channel.', tag: 'approximate' },
-    { big: e >= 10 ? `${e.toFixed(0)}×` : `${e.toFixed(1)}×`, what: e > 1.15 ? 'more pressure is needed to push the fluid through than for a clear channel. Simple lubrication theory underestimates this for severe narrowing, because it ignores inertia.' : 'about the same pressure as a clear channel.', tag: sum.effort_basis === 'measured' ? 'approximate' : 'rough estimate' },
+    { big: e >= 10 ? `${e.toFixed(0)}×` : `${e.toFixed(1)}×`, what: e > 1.15 ? `more pressure is needed to push the fluid through than for a clear channel.${sum.severity >= 0.5 ? ' Simple lubrication theory underestimates this for severe narrowing, because it ignores inertia.' : ''}` : 'about the same pressure as a clear channel.', tag: sum.effort_basis === 'measured' ? 'approximate' : 'rough estimate' },
   ];
 }
 
@@ -53,13 +53,18 @@ export function mount(el, ctx, _n, [id]) {
   const measuring = h('div', { class: 'notice', id: 'measuring' }, 'Measuring a clear channel at these settings so the pressure comparison is accurate. This takes about a minute; that number is a rough estimate until then.');
   measuring.hidden = !(S.state.state === 'measuring' && sum.effort_basis !== 'measured');
   const expert = h('details', { class: 'adv' }, h('summary', {}, 'Expert: raw numbers'), h('div', { class: 'pad' }, h('dl', { class: 'summary', style: 'background:none' }, ...[['τ (relaxation time)', set.tau_s], ['inlet speed', set.ux_target], ['bump length (nodes)', c.length], ['Reynolds number (throat)', fmtNum(sum.reynolds, 1)], ['open rows at throat', sum.open_rows_at_throat], ['peak speed', fmtNum(sum.peak_speed, 5)], ['peak speed at x =', sum.peak_speed_x], ['peak / inlet speed', fmtNum(sum.speed_over_inlet, 3)], ['pressure drop Δp', fmtNum(sum.dp, 5)], ['clear-channel Δp (' + (sum.effort_basis || '') + ')', fmtNum(sum.dp_baseline, 5)], ['last change between checks', fmtNum(sum.residual, 7)], ['solver speed (MLUPS)', fmtNum(sum.avg_mlups, 1)]].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))]))),
-    sum.effort_basis === 'formula' ? h('p', { class: 'tech' }, 'The pressure comparison for these settings uses a rough formula that overestimates by about 2×. A measured comparison is stored only for the default settings.') : null);
+    sum.effort_basis === 'formula' ? h('p', { class: 'tech' }, 'The clear-channel pressure here comes from a formula that runs about 2× low on this grid, so this ratio is about 2× too high until the measured clear-channel value is ready.') : null);
+
+  // simple theory next to the simulation, on one scale; only against a measured clear channel, where the ratio is like for like
+  const theory = lubricationRatio(c), sim = sum.effort_ratio, top = Math.max(theory, sim);
+  const tbar = (label, v, cls) => h('div', { class: `vs-row ${cls}` }, h('span', {}, label), h('div', { class: 'vs-track' }, h('i', { style: `width:${Math.max(2, v / top * 100)}%` })), h('b', { class: 'nums' }, `${v >= 10 ? v.toFixed(0) : v.toFixed(1)}×`));
+  const vsTheory = sum.effort_basis === 'measured' && sevPct > 0 ? h('div', { class: 'vs', role: 'group', 'aria-label': 'Simple theory compared with the simulation' }, tbar('Simple theory', theory, 'theory'), tbar('Simulation', sim, 'sim')) : null;
 
   el.append(h('div', { class: 'stack', style: 'gap:24px' },
     h('div', { class: 'result-head' }, h('h2', {}, `What ${article(sevPct)} ${sevPct}% blockage did`), h('a', { class: 'btn ghost', href: other ? `#/compare/${id}/${other.id}` : '#/history' }, icon('compare'), 'Compare runs')),
     h('div', { class: 'stage-wide' }, wipe, range, bar, h('div', { class: 'legend' }, h('span', {}, 'slower'), h('div', { class: 'bar' }), h('span', {}, 'faster'))),
     h('div', { class: `notice ${kind}` }, h('b', {}, title + '. '), why), measuring,
-    h('section', { class: 'result-grid', 'aria-label': 'Results' }, R.slice(1).map(r => h('div', { class: 'result-cell' }, h('div', { class: 'big' }, r.big), h('p', {}, r.what), h('span', { class: 'tag' }, r.tag)))),
+    h('section', { class: 'result-grid', 'aria-label': 'Results' }, R.slice(1).map((r, i) => h('div', { class: 'result-cell' }, h('div', { class: 'big' }, r.big), h('p', {}, r.what), i === 1 ? vsTheory : null, h('span', { class: 'tag' }, r.tag)))),
     sevPct > 0 ? h('div', { class: 'notice' }, h('b', {}, 'Atherosclerosis test case. '), `The bump stands in for plaque that narrows an artery by ${sevPct}%. The faster jet and the extra pressure above are the kind of changes such plaque causes, shown here as simplified two-dimensional trends, not patient numbers.`) : null,
     h('div', { class: 'summary-cols' },
       h('dl', { class: 'summary' }, ...[['Steps run', sum.steps.toLocaleString()], ['Times across the channel', sum.flow_throughs.toFixed(1)], ['Took', fmtTime(sum.elapsed_s)], ['Shape', c.symmetric ? 'Both walls' : 'One wall'], ['Position', `${Math.round(c.location * 100)}% along`]].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),

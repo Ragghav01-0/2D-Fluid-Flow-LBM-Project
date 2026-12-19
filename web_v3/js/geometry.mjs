@@ -2,10 +2,12 @@
 export const NX = 1024, NY = 256, INTERIOR = NY - 2, EDGE_MARGIN = 16;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+const roundEven = v => { const r = Math.round(v); return v % 1 === 0.5 && r % 2 ? r - 1 : r; };   // Python's round(): 190.5 -> 190
+
 export function peakHeights(c) {
-  const total = Math.round(c.severity * INTERIOR);
+  const total = roundEven(c.severity * INTERIOR);
   const e = c.symmetric ? 0 : clamp(c.lopsided ?? -1, -1, 1);
-  const top = Math.round(total * (1 + e) / 2);
+  const top = roundEven(total * (1 + e) / 2);
   return { bot: total - top, top };
 }
 
@@ -13,6 +15,13 @@ export function peakHeights(c) {
 export function bump(c, x) {
   const d = x - c.location * NX;
   return Math.abs(d) >= c.length / 2 ? 0 : 0.5 * (1 + Math.cos(2 * Math.PI * d / c.length));
+}
+
+/** Lubrication theory: mean of (H / h)^3 over the columns between the two pressure stations (x = 5 .. NX-7), as in Analysis/dp_theory.py. */
+export function lubricationRatio(c) {
+  const { bot, top } = peakHeights(c); let s = 0, n = 0;
+  for (let x = 5; x < NX - 6; x++) { const b = bump(c, x), open = INTERIOR - (bot > 0 ? Math.floor(bot * b) : 0) - (top > 0 ? Math.floor(top * b) : 0); s += (INTERIOR / open) ** 3; n++; }
+  return s / n;
 }
 
 export const throatOpen = c => INTERIOR - Object.values(peakHeights(c)).reduce((a, b) => a + b, 0);

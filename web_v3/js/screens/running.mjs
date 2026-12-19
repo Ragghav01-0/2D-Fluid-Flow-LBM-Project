@@ -10,8 +10,8 @@ const PHASES = [
   [.9, 'Behind the blockage', 'The jet spreads out again behind the blockage, leaving slower, swirling liquid there.'],
   [1.6, 'Settling down', 'The pattern is nearly steady. Only small changes are left.'],
 ];
-const TRACK = ['Starting up', 'Pressure builds', 'Squeezing through', 'Settling down'];
-const phaseIdx = ft => (ft >= 1.0 ? 3 : ft >= .4 ? 2 : ft >= .15 ? 1 : 0);
+const TRACK = PHASES.map(p => p[1]);
+const phaseIdx = ft => PHASES.findLastIndex(p => ft >= p[0]);
 const phaseFor = ft => PHASES.reduce((p, q) => (ft >= q[0] ? q : p));
 
 export function mount(el, ctx) {

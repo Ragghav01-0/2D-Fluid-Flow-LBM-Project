@@ -71,7 +71,7 @@
 .banners { display: grid; gap: 10px; }
 .run-panel > :empty { display: none; }
 .run-stage .stage-bar { width: min(100%, 720px); margin-inline: auto; }          /* the bar lines up with the text column below the window */
-.track { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .track li { position: relative; display: flex; flex-direction: column; gap: 2px; padding-top: 28px; font-size: 15px; font-weight: 500; color: var(--ink-3); }
 .track li::before { content: ''; position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: var(--field); transition: background var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease); }
 .track li.done { color: var(--ink); } .track li.done::before { background: var(--accent); }
@@ -112,6 +112,12 @@
 .lesson { display: flex; flex-direction: column; gap: 8px; min-height: 200px; padding: 24px; border-radius: 24px; background: var(--group); text-align: left; color: var(--ink); border: 0; cursor: pointer; font: inherit; transition: background-color var(--t-fast) var(--ease); }
 .lesson:hover { background: var(--group-hover); } .lesson h3 { font-size: 22px; letter-spacing: -.025em; } .lesson p { color: var(--ink-3); font-size: 16px; line-height: 1.4; } .lesson .more { margin-top: auto; color: var(--link); font-size: 15px; }
 .stepcard { padding: 16px; border-radius: var(--r-md); background: var(--group); font-size: 16px; line-height: 1.45; text-wrap: pretty; } .stepcard b { display: block; margin-bottom: 4px; font-weight: 600; }
+.lesson.feature { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px 48px; }
+.lesson-copy { display: flex; flex-direction: column; gap: 8px; height: 100%; }
+.checks { display: grid; grid-template-columns: repeat(3, minmax(0, 148px)); gap: 24px; margin: 0; }
+.checks dt { grid-row: 1; font-size: 40px; font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+.checks dd { grid-row: 2; margin: 0; font-size: 14px; line-height: 1.35; color: var(--ink-3); }
+@media (max-width: 900px) { .lesson.feature { grid-template-columns: 1fr; } .checks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; } .checks dt { font-size: 32px; } }
 @media (max-width: 900px) { .lessons { grid-template-columns: 1fr 1fr; } } @media (max-width: 560px) { .lessons { grid-template-columns: 1fr; } }
 .swatch-demo { height: 14px; border-radius: 7px; background: linear-gradient(90deg, #e8eef7, #bcd6fb, #5aa7ff, #5e5ce6, #ff6482, #ff9f0a); }
 :root[data-theme='dark'] .swatch-demo { background: linear-gradient(90deg, #1b2433, #173f78, #0a84ff, #7d7aff, #ff6482, #ff9f0a); }
@@ -134,6 +140,13 @@
 .result-cell .big { font: 600 clamp(44px, 5vw, 64px)/1 var(--font-sans); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
 .result-cell p { color: var(--ink-2); font-size: 16px; line-height: 1.4; text-wrap: pretty; max-width: 30ch; }
 .result-cell .tag { font-size: 12px; color: var(--ink-3); }
+/* Summary: simple theory against the simulation, one scale, the simulation carries the accent */
+.vs { display: grid; gap: 8px; max-width: 360px; margin: 4px 0 2px; }
+.vs-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) 44px; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-3); }
+.vs-row b { font-weight: 600; color: var(--ink-2); text-align: right; }
+.vs-track { height: 8px; border-radius: 4px; background: var(--field); overflow: hidden; }
+.vs-track i { display: block; height: 100%; border-radius: 4px; background: var(--ink-3); }
+.vs-row.sim { color: var(--ink); } .vs-row.sim b { color: var(--ink); } .vs-row.sim .vs-track i { background: var(--accent); }
 .summary-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
 .stage-wide { position: relative; }
 .stage-wide .legend { display: flex; align-items: center; gap: 12px; margin-top: 14px; font-size: 13px; color: var(--ink-3); }

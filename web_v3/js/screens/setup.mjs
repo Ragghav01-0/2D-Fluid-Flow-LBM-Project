@@ -1,7 +1,7 @@
 import { h, fmtTime, fmtClock, clamp } from '../ui.mjs';
 import { icon } from '../icons.mjs';
 import { FlowStage } from '../stage.mjs';
-import { clotFrame } from '../frames.mjs';
+import { demoFrame } from '../demo.mjs';
 import { locationRange, severityWord, throatOpen, INTERIOR, NX } from '../geometry.mjs';
 
 const SIZES = [['quick', 'Quick', 'A rough picture. The flow may still be settling.'], ['medium', 'Medium', 'Good for most blockages.'], ['long', 'Long', 'A careful run for severe blockages.']];
@@ -18,10 +18,11 @@ export function mount(el, ctx) {
   const throat = () => d.ux_target / Math.max(1 - d.severity, 0.05);
 
   // ---- the flow window (left, stays put)
-  const stage = new FlowStage({ mode: 'frames', ink: false, view: [0, 1] });
+  const stage = new FlowStage({ mode: 'frames', view: [0, 1], compact: true });
+  stage.el.append(h('div', { class: 'corner r' }, h('span', { class: 'tagpill' }, 'Illustration only')));   // right: the bump sits left of centre by default
   const zoom = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'View' }, [['whole', 'Whole channel'], ['close', 'Close-up']].map(([v, l]) =>
     h('button', { role: 'radio', 'aria-checked': String(v === (closeup ? 'close' : 'whole')), onclick: () => { closeup = v === 'close'; [...zoom.children].forEach(b => b.setAttribute('aria-checked', String(b.textContent === l))); frame(); } }, l)));
-  const slot = h('div', { class: 'stage-slot' }, stage.el, h('div', { class: 'stage-bar' }, h('span', { class: 'stage-phase' }, 'Your channel, before the flow'), zoom), h('p', { class: 'small muted', style: 'margin-top:14px' }, 'A side view of the channel, with fluid flowing from left to right. The gray shape is the bump that narrows it.'));
+  const slot = h('div', { class: 'stage-slot' }, stage.el, h('div', { class: 'stage-bar' }, h('span', { class: 'stage-phase' }, 'Your channel, sketched'), zoom), h('div', { class: 'legend' }, h('span', {}, 'slower'), h('div', { class: 'bar' }), h('span', {}, 'faster')), h('p', { class: 'small muted', style: 'margin-top:12px' }, 'A side view of the channel, with fluid flowing from left to right past the gray bump. The colours are a quick sketch from a simple formula; the simulation works out the real flow.'));
 
   // ---- the panel (right)
   const stepsEl = h('ol', { class: 'steps', 'aria-label': 'Progress' });
@@ -30,11 +31,11 @@ export function mount(el, ctx) {
 
   function frame() {
     const [lo, hi] = locationRange(d.length); d.location = clamp(d.location, lo, hi);
-    stage.setClot(clot()); stage.setFrame(clotFrame(clot()), 1);
+    stage.setClot(clot()); stage.setFrame(demoFrame({ clot: clot(), ux_target: d.ux_target }));
     const span = closeup ? .4 : 1, x0 = closeup ? clamp(d.location - span / 2, 0, 1 - span) : 0;
     stage.setView(x0, span, false);
     const open = throatOpen(clot());
-    stage.callouts([{ x: d.location, y: d.symmetric ? .5 : (1 - d.severity) / 2, figure: String(open), label: `of ${INTERIOR} rows open`, dir: 'r' }], { animate: false });
+    stage.callouts([{ x: d.location, y: d.symmetric ? .5 : (1 - d.severity) / 2, figure: `${(INTERIOR / open).toFixed(1)}×`, label: 'faster at the narrowest point', dir: 'r' }], { animate: false });
   }
   function paintSteps() { stepsEl.replaceChildren(...STEPS.map((n, i) => h('li', { class: i < step ? 'done' : '', 'aria-current': i === step ? 'step' : null }, h('span', {}, n)))); }
 

@@ -39,6 +39,10 @@ const LESSONS = [
     ['Expert settings', 'The Expert settings show the values behind a run: the viscosity (through the relaxation time), the inlet speed and the bump length. Each has a limited range, because outside it the simulation becomes unstable.']]],
 ];
 
+// The lesson a science judge asks about first; its numbers come from the lesson text above.
+const FEATURE = 'How we know it is right';
+const CHECKS = [['0.03%', 'from the exact straight-channel flow'], ['1%', 'pressure drop scaling with viscosity'], ['0.25%', 'change on coarser and finer grids']];
+
 export function mount(el, ctx) {
   const open = (title, steps) => {
     const dlg = h('dialog', { class: 'modal', 'aria-label': title },
@@ -48,5 +52,8 @@ export function mount(el, ctx) {
     document.body.append(dlg); dlg.showModal();
   };
   el.append(h('div', { class: 'stack', style: 'gap:24px' }, h('h1', {}, 'Guide'), h('p', { class: 'lede', style: 'max-width:44ch' }, 'Short lessons on reading the simulation. Pick one.'),
-    h('div', { class: 'lessons' }, LESSONS.map(([t, p, steps]) => h('button', { class: 'lesson', onclick: () => open(t, steps) }, h('h3', {}, t), h('p', {}, p), h('span', { class: 'more' }, 'Read the lesson'))))));
+    h('div', { class: 'lessons' }, [LESSONS.find(l => l[0] === FEATURE), ...LESSONS.filter(l => l[0] !== FEATURE)].map(([t, p, steps]) => t === FEATURE
+      ? h('button', { class: 'lesson feature', onclick: () => open(t, steps) }, h('div', { class: 'lesson-copy' }, h('h3', {}, t), h('p', {}, p), h('span', { class: 'more' }, 'Read the lesson')),
+          h('dl', { class: 'checks' }, ...CHECKS.flatMap(([n, w]) => [h('dt', { class: 'nums' }, n), h('dd', {}, w)])))
+      : h('button', { class: 'lesson', onclick: () => open(t, steps) }, h('h3', {}, t), h('p', {}, p), h('span', { class: 'more' }, 'Read the lesson'))))));
 }
