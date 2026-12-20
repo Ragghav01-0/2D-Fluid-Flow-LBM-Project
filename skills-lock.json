@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "design-grill": {
+      "commit": "57653feaa1884d034ee94635b9eaa652360e61cf",
+      "computedHash": "4ab6ccb81314d37d3616275899bc660c418a63c04290d547644a7d2424aa8cdf",
+      "skillPath": "skills/design-grill/SKILL.md",
+      "source": "molveau/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
