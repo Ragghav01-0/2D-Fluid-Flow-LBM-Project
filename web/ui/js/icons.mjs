@@ -1,6 +1,7 @@
 // Drawn icons: one 1.7 stroke, one 24px grid.
 const NS = 'http://www.w3.org/2000/svg';
 const P = {
+  sliders: '<path d="M4 7h9M19 7h1M4 12h2M12 12h8M4 17h7M17 17h3"/><circle cx="16" cy="7" r="2.4"/><circle cx="9" cy="12" r="2.4"/><circle cx="14" cy="17" r="2.4"/>',
   waves: '<path d="M3 8c2.5-3 5-3 7.5 0s5 3 7.5 0M3 13c2.5-3 5-3 7.5 0s5 3 7.5 0M3 18c2.5-3 5-3 7.5 0s5 3 7.5 0"/>',
   folio: '<rect x="4" y="4" width="13" height="10" rx="2"/><path d="M7 17.5h13v-10M10 20.5h13"/>',
   guide: '<path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4z"/><path d="M8.5 9h6M8.5 12.5h6M8.5 16h3"/>',

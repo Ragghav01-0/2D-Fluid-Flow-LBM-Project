@@ -35,6 +35,22 @@ def test_validate():
     assert P.validate(0.884, 0.05, P.Clot(severity=0.99))
 
 
+def test_shapes():
+    cx = round(P.DEFAULT_LOCATION * P.NX)
+    cyl = P.build_mask(P.Clot(0.4, shape="cyl"))
+    assert abs(P.actual_severity(cyl) - 0.4) < 0.01 and cyl[cx, 1] == 0 and cyl[cx, 254] == 0 and cyl[cx, 128] == 1, "post hangs mid-channel"
+    step = P.build_mask(P.Clot(0.4, shape="step"))
+    assert abs(P.actual_severity(step) - 0.4) < 0.01 and step[cx, 1] == 1 and step[cx, 254] == 0, "step stands on the floor"
+    rows = lambda m, x: np.flatnonzero(m[x, 1:255]).mean()
+    wing = P.build_mask(P.Clot(shape="wing", tilt=10))
+    assert rows(wing, cx - 100) > 128 > rows(wing, cx + 100), "nose up for positive tilt"
+    assert P.blocked(P.Clot(shape="wing", tilt=15)) > P.blocked(P.Clot(shape="wing", tilt=0)) > 0.1
+    for c in (P.Clot(0.5, shape="cyl"), P.Clot(0.5, shape="step"), P.Clot(shape="wing", tilt=15)):
+        assert P.validate(0.884, 0.05, c) == [], c
+    for c in (P.Clot(0.6, shape="cyl"), P.Clot(shape="wing", tilt=20), P.Clot(shape="wing", tilt=float("nan")), P.Clot(shape="blob")):
+        assert P.validate(0.884, 0.05, c), c
+
+
 def test_metrics_baseline():
     rho = np.ones((1024, 256), np.float32); u = np.zeros((1024, 256, 2), np.float32)
     rho[:512] += 0.01

@@ -43,7 +43,7 @@
   --shadow-float: 0 30px 80px -24px rgba(0, 0, 0, .85), 0 8px 24px rgba(0, 0, 0, .6);
   --warn: #ffb340; --danger: #ff6961; --ok: #4cd964;
   --demo-bg: rgba(255, 179, 64, .18); --demo-ink: #ffcc80;
-  --stage-ground: #1c1c1e; --stage-wall: #a4b2c7;
+  --stage-ground: #1c1c1e; --stage-wall: #141b28;
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }

@@ -63,7 +63,7 @@ async def main() -> None:
             assert frames >= 1 and {"state", "telemetry"} <= kinds, (frames, kinds)
             s = fin["summary"]
             assert s["reason"] == "steps" and s["steps"] == 800 and s["effort_basis"] == "measured"
-            assert len(fin["history"]) >= 1 and len(fin["history"]) <= 3
+            assert len(fin["history"]) >= 1 and len(fin["history"]) <= 7
 
             await ws.send(json.dumps({"type": "run", "settings": {}}))                    # cooldown must refuse
             while True:

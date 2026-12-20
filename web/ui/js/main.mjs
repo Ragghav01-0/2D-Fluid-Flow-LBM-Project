@@ -3,31 +3,30 @@ import { createAdapter } from './adapter.mjs';
 import { h, fmtClock } from './ui.mjs';
 import { icon, mark } from './icons.mjs';
 import * as home from './screens/home.mjs';
-import * as setup from './screens/setup.mjs';
-import * as running from './screens/running.mjs';
+import * as running from './screens/run.mjs';
 import * as summary from './screens/summary.mjs';
 import * as history from './screens/history.mjs';
 import * as guide from './screens/guide.mjs';
+import * as experiment from './screens/experiment.mjs';
+import { keepUnits } from './screens/experiment.mjs';
 
 const A = createAdapter();
 const S = { hello: null, state: { state: 'idle' }, tel: null, series: { dp: [], res: [] }, frame: null, failure: null, warnings: [],
-  system: null, cooldown: { active: false, remaining: 0 }, cdAt: 0, history: [], finished: null, draft: null };
-const DEFAULT_DRAFT = () => ({ severity: 0.5, symmetric: false, location: S.hello?.defaults.location ?? 1 / 3, length: S.hello?.defaults.length ?? 450,
-  lopsided: -1, tau_s: S.hello?.defaults.tau_s ?? 0.884, ux_target: S.hello?.defaults.ux_target ?? 0.05, stop: { mode: 'converge' } });
+  system: null, cooldown: { active: false, remaining: 0 }, cdAt: 0, history: [], finished: null };
 const toast = msg => { const t = h('div', { class: 'toast' }, msg); document.getElementById('toasts').append(t); setTimeout(() => t.remove(), 2600); };
-const ctx = { A, S, toast, go: hash => { location.hash = hash; }, newDraft: DEFAULT_DRAFT,
+const ctx = { A, S, toast, go: hash => { location.hash = hash; },
   remainingCooldown: () => Math.max(0, S.cooldown.remaining - (Date.now() - S.cdAt) / 1000) };
 
-const SCREENS = { home, setup, run: running, summary, history, compare: history, guide };
+const SCREENS = { home, experiment, run: running, summary, history, compare: history, guide };
 let unmount = null, current = 'home';
 
 function route() {
   const [name = 'home', ...args] = (location.hash.replace(/^#\/?/, '') || 'home').split('/');
-  const screen = SCREENS[name] ? name : 'home';
+  const screen = name === 'setup' ? 'experiment' : SCREENS[name] ? name : 'home';
   if (unmount) { try { unmount(); } catch (e) { console.error(e); } unmount = null; }
   const app = document.getElementById('app'); app.replaceChildren();
   const el = h('div', { class: 'screen' }); app.append(el);
-  current = screen; paintNav();
+  current = screen; document.body.dataset.screen = screen; paintNav();
   if (!S.hello) { el.append(h('p', { class: 'lede' }, 'Connecting to the solver…')); return; }
   unmount = SCREENS[screen].mount(el, ctx, screen, args) || null;
   window.scrollTo(0, 0);
@@ -42,8 +41,8 @@ function applyTheme(pref) {
   const accent = store.get('vfl-accent') || { light: ACCENTS[0][1], dark: ACCENTS[0][2] }, dark = r.dataset.theme === 'dark';
   r.style.setProperty('--accent', dark ? accent.dark : accent.light); r.style.setProperty('--link', dark ? accent.dark : accent.light);
 }
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(store.get('vfl-theme-pref') || 'auto'));
-applyTheme(store.get('vfl-theme-pref') || 'auto');
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => applyTheme(store.get('vfl-theme-pref') || 'dark'));
+applyTheme(store.get('vfl-theme-pref') || 'dark');
 
 // ---------------------------------------------------------------- top bar
 const topbar = document.getElementById('topbar'), tabbar = document.getElementById('tabbar');
@@ -58,18 +57,18 @@ function popMachine() {
   const meter = (label, v, lvl) => h('div', {}, h('div', { class: 'row between small' }, h('span', {}, label), h('span', { class: 'nums muted' }, `${Math.round(v * 100)}%`)), h('div', { class: `meter ${lvl || ''}` }, h('i', { style: `width:${Math.min(100, v * 100)}%` })));
   const thermal = !sys ? '' : sys.throttle == null ? 'Not reported on this computer' : sys.throttle > 0 ? 'Slowing down to cool off' : 'Normal';
   return h('div', { class: 'pop glass', role: 'dialog', 'aria-label': 'This computer' },
-    h('div', {}, h('h4', {}, mode === 'demo' ? 'Demo mode' : 'This computer'), h('p', { class: 'small muted' }, mode === 'demo' ? 'The real solver is not connected. Everything you see is simulated.' : `${S.hello?.arch || 'CPU'} · ${S.hello?.cores || '?'} cores · the solver runs here, not in the cloud.`)),
+    h('div', {}, h('h4', {}, mode === 'demo' ? 'Demo mode' : 'This computer'), h('p', { class: 'small muted' }, mode === 'demo' ? 'The solver is not connected here, so the pictures are estimates.' : `${S.hello?.arch || 'CPU'} · ${S.hello?.cores || '?'} cores · the solver runs here, not in the cloud.`)),
     sys ? [meter('Memory', sys.mem_used, sys.mem_used > .95 ? 'critical' : sys.mem_used > .85 ? 'warn' : ''), meter('Processor load', Math.min(1, sys.cpu / 100), sys.cpu > 90 ? 'warn' : ''),
       h('div', { class: 'row between small' }, h('span', {}, 'Heat'), h('span', { class: 'muted' }, thermal))] : null,
     sys?.messages?.length ? h('div', { class: 'notice warn small' }, sys.messages.join(' ')) : null,
     S.cooldown.active ? h('div', { class: 'notice small' }, `Resting between runs: ${fmtClock(cd)}. ${S.cooldown.reason || ''}`) : null);
 }
 function popSettings() {
-  const pref = store.get('vfl-theme-pref') || 'auto', acc = store.get('vfl-accent') || { light: ACCENTS[0][1] };
+  const pref = store.get('vfl-theme-pref') || 'dark', acc = store.get('vfl-accent') || { light: ACCENTS[0][1] };
   const seg = h('div', { class: 'seg full', role: 'radiogroup', 'aria-label': 'Appearance' }, [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']].map(([v, l]) =>
     h('button', { role: 'radio', 'aria-checked': String(pref === v), onclick: () => { store.set('vfl-theme-pref', v); applyTheme(v); [...seg.children].forEach(b => b.setAttribute('aria-checked', String(b.textContent === l))); } }, l)));
   const sw = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Accent colour' }, ACCENTS.map(([n, l, d]) =>
-    h('button', { role: 'radio', title: n, 'aria-label': n, 'aria-checked': String(acc.light === l), style: `background:${l}`, onclick: () => { store.set('vfl-accent', { light: l, dark: d }); applyTheme(store.get('vfl-theme-pref') || 'auto'); [...sw.children].forEach(b => b.setAttribute('aria-checked', String(b.title === n))); } })));
+    h('button', { role: 'radio', title: n, 'aria-label': n, 'aria-checked': String(acc.light === l), style: `background:${l}`, onclick: () => { store.set('vfl-accent', { light: l, dark: d }); applyTheme(store.get('vfl-theme-pref') || 'dark'); [...sw.children].forEach(b => b.setAttribute('aria-checked', String(b.title === n))); } })));
   return h('div', { class: 'pop glass', role: 'dialog', 'aria-label': 'Settings' }, h('div', {}, h('h4', {}, 'Appearance'), seg), h('div', {}, h('h4', {}, 'Accent colour'), sw));
 }
 function paintNav() {
@@ -83,17 +82,18 @@ function paintNav() {
   const pct = S.tel ? Math.round((S.tel.step / Math.max((S.state.settings?.stop?.steps || 0), 1)) * 100) : 0;
   topbar.replaceChildren(
     h('a', { class: 'brand', href: '#/home' }, mark(), h('span', {}, 'ENSKOG')),
-    h('nav', { class: 'nav-links', 'aria-label': 'Main' }, link('#/setup', 'Simulate', ['home', 'setup', 'run', 'summary']), link('#/history', 'History', ['history', 'compare']), link('#/guide', 'Guide', ['guide'])),
-    h('div', { class: 'topbar-actions' }, run && current !== 'run' ? h('a', { class: 'run-pill', href: '#/run' }, h('i'), S.state.state === 'measuring' ? 'Comparing…' : 'Running') : null, chip, gear));
+    h('nav', { class: 'nav-links', 'aria-label': 'Main' }, link('#/experiment', 'Experiment', ['experiment', 'run']), S.history.length ? link('#/history', 'History', ['history', 'compare', 'summary']) : null, link('#/guide', 'Guide', ['guide'])),
+    h('div', { class: 'topbar-actions' }, run && current !== 'run' ? h('a', { class: 'run-pill', href: '#/run' }, h('i'), S.state.state === 'measuring' ? 'Measuring…' : 'Running') : null, chip, gear));
   tabbar.replaceChildren(
-    h('a', { href: '#/setup', 'aria-current': ['home', 'setup', 'run', 'summary'].includes(current) ? 'page' : null }, icon('waves'), 'Simulate'),
-    h('a', { href: '#/history', 'aria-current': ['history', 'compare'].includes(current) ? 'page' : null }, icon('folio'), 'History'),
+    h('a', { href: '#/home', 'aria-current': current === 'home' ? 'page' : null }, icon('waves'), 'Home'),
+    h('a', { href: '#/experiment', 'aria-current': ['experiment', 'run'].includes(current) ? 'page' : null }, icon('sliders'), 'Experiment'),
+    ...(S.history.length ? [h('a', { href: '#/history', 'aria-current': ['history', 'compare', 'summary'].includes(current) ? 'page' : null }, icon('folio'), 'History')] : []),
     h('a', { href: '#/guide', 'aria-current': current === 'guide' ? 'page' : null }, icon('guide'), 'Guide'));
 }
 
 // ---------------------------------------------------------------- events
 const setCooldown = c => { if (c) { S.cooldown = c; S.cdAt = Date.now(); } };
-A.on('hello', m => { S.hello = m; S.history = m.history; S.system = m.system; setCooldown(m.cooldown); S.state = m.state; S.draft ||= DEFAULT_DRAFT(); route(); });
+A.on('hello', m => { S.hello = m; S.history = m.history; S.system = m.system; setCooldown(m.cooldown); S.state = m.state; route(); });
 A.on('system', m => { S.system = m.system; setCooldown(m.cooldown); if (!openPop) paintNav(); A.emit('ui:system', m); });
 A.on('history', m => { S.history = m.history; A.emit('ui:history', m); });
 A.on('state', m => {
@@ -104,7 +104,7 @@ A.on('state', m => {
 A.on('telemetry', m => { S.tel = m; S.series.dp.push(m.dp); S.series.res.push(Math.log10(Math.max(m.residual, 1e-12))); for (const k of ['dp', 'res']) if (S.series[k].length > 240) S.series[k].shift(); A.emit('ui:telemetry', m); });
 A.on('frame', f => { S.frame = f; A.emit('ui:frame', f); });
 A.on('warning', m => { S.warnings.push(m); A.emit('ui:warning', m); });
-A.on('finished', m => { S.history = m.history; S.finished = m; setCooldown(m.cooldown); ctx.go(`#/summary/${m.run_id}`); });
+A.on('finished', m => { S.history = m.history; S.finished = m; setCooldown(m.cooldown); keepUnits(m.run_id, m.settings, m.history); ctx.go(`#/summary/${m.run_id}`); });
 A.on('summary_update', m => { S.history = m.history; if (S.finished && S.finished.run_id === m.run_id) S.finished.summary = m.summary; if (location.hash.includes(m.run_id) && current === 'summary') route(); });
 A.on('failed', m => { S.failure = m; A.emit('ui:failed', m); if (current !== 'run') ctx.go('#/run'); });
 A.on('rejected', m => { A.emit('ui:rejected', m); if (m.cooldown) setCooldown(m.cooldown); });

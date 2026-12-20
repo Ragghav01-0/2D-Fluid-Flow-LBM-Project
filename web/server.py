@@ -49,6 +49,7 @@ def explain_failure(err: dict, settings: dict) -> dict:
     s = settings
     clot = dict(s["clot"])
     clot["severity"] = round(max(0.0, min(clot["severity"] - 0.15, 0.6)), 2)
+    clot["tilt"] = max(0.0, clot.get("tilt", 0.0) - 5)
     suggested = {**s, "clot": clot, "ux_target": min(s["ux_target"], physics.DEFAULT_UX),
                  "tau_s": max(s["tau_s"], physics.DEFAULT_TAU)}
     why = {4: "The numbers inside the simulation stopped making sense (they became invalid).",
@@ -65,6 +66,7 @@ class Run:
         self.state = "preparing"
         self.t0 = time.time()
         self.step = 0
+        self.cancelled = False                   # a new run cut this one's clear-channel measurement short
 
 
 class App:
@@ -123,6 +125,8 @@ class App:
         except (asyncio.IncompleteReadError, ConnectionResetError):
             pass
         await proc.wait()
+        if run.cancelled:
+            return
         shutil.rmtree(tmp, ignore_errors=True)
         if dp and dp > 0:
             self.save_baseline(tau, ux, dp)
@@ -197,7 +201,8 @@ class App:
             clot = physics.Clot(severity=float(raw.get("severity", 0.5)), symmetric=bool(raw.get("symmetric", False)),
                                 location=float(raw.get("location", physics.DEFAULT_LOCATION)),
                                 length=int(raw.get("length", physics.DEFAULT_LENGTH)),
-                                lopsided=float(raw.get("lopsided", -1.0)))
+                                lopsided=float(raw.get("lopsided", -1.0)),
+                                shape=str(raw.get("shape", "narrow")), tilt=float(raw.get("tilt", 0.0)))
             tau = float(raw.get("tau_s", physics.DEFAULT_TAU))
             ux = float(raw.get("ux_target", physics.DEFAULT_UX))
         except (TypeError, ValueError):
@@ -219,7 +224,8 @@ class App:
         return (None if problems else s), problems
 
     async def start_run(self, raw: dict) -> None:
-        if self.run and self.run.state in BUSY:
+        measuring = self.run if self.run and self.run.state == "measuring" else None
+        if self.run and self.run.state in BUSY and not measuring:
             return self.tell({"type": "rejected", "reason": "busy", "message": "A run is already going."})
         cd = self.cooldown.update(self.health)
         if cd["active"]:
@@ -229,6 +235,11 @@ class App:
         if problems:
             return self.tell({"type": "rejected", "reason": "invalid", "problems": problems,
                               "message": "Some settings are outside the allowed range."})
+        if measuring and not measuring.cancelled:         # the visitor's run matters more than the background measurement
+            measuring.cancelled = True
+            if measuring.proc and measuring.proc.returncode is None:
+                measuring.proc.terminate()
+                await measuring.proc.wait()
         base = time.strftime("%Y%m%d-%H%M%S")
         run_id, n = base, 1
         while (RUNS / run_id).exists():                  # two runs in the same second, or a leftover folder: never collide
@@ -401,7 +412,10 @@ class App:
     def file_label(d: Path, name: str) -> str:
         """lbm_<date>_sev50_tau0.884_ux0.050_<file>: results never overwrite each other."""
         s = json.loads((d / "settings.json").read_text())
-        stem = f"lbm_{d.name}_sev{round(s['clot']['severity'] * 100)}_tau{s['tau_s']:g}_ux{s['ux_target']:g}"
+        c = s["clot"]
+        kind = c.get("shape", "narrow")
+        size = f"tilt{c['tilt']:g}" if kind == "wing" else f"{'sev' if kind == 'narrow' else kind}{round(c['severity'] * 100)}"
+        stem = f"lbm_{d.name}_{size}_tau{s['tau_s']:g}_ux{s['ux_target']:g}"
         return f"{stem}_{name}" if name != "run.zip" else f"{stem}.zip"
 
 
@@ -421,7 +435,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m web")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
-    ap.add_argument("--static", type=Path, default=STATIC, help="front end folder to serve (default: web_v3)")
+    ap.add_argument("--static", type=Path, default=STATIC, help="front end folder to serve (default: web/ui)")
     ap.add_argument("--no-anim", action="store_true", help="skip the start-up animation")
     ap.add_argument("--gui", action="store_true", help="run the engine's own ti.GUI window instead of the web UI")
     a = ap.parse_args(argv)

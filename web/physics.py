@@ -1,4 +1,4 @@
-"""Clot geometry, settings limits and result metrics. Pure NumPy: no Taichi import, so it is cheap to test.
+"""Channel shapes, settings limits and result metrics. Pure NumPy: no Taichi import, so it is cheap to test.
 
 Grid size is fixed by the engine (src/Fields.py): a 1024 x 256 vessel (plus a 60-node outlet buffer the web side crops
 off), wall rows at y = 0 and y = ny - 1. The engine's inlet speed is the CENTRELINE speed: the mean is 2/3 of it.
@@ -28,6 +28,9 @@ UX_RANGE = (0.01, 0.10)
 LENGTH_RANGE = (100, 600)
 THROAT_SPEED_MAX = 0.22    # inlet speed / open fraction: stable at 0.25, failed at 0.30 in the sweep (margin kept)
 THROAT_SPEED_WARN = 0.15
+SHAPES = ("narrow", "cyl", "step", "wing")      # "narrow" is the original bump; a clear channel is a bump of severity 0
+SIZE_MAX = 0.5             # cylinder width and step height, as a fraction of the channel height
+TILT_RANGE = (0.0, 15.0)   # wing, degrees, nose up
 EDGE_MARGIN = 16           # keep the clot this many nodes away from inlet and outlet
 
 
@@ -38,6 +41,8 @@ class Clot:
     location: float = DEFAULT_LOCATION   # clot centre as a fraction of the vessel length
     length: int = DEFAULT_LENGTH
     lopsided: float = -1.0         # one-sided clots only: -1 = bottom wall only (engine default), 0 = even, +1 = top only
+    shape: str = "narrow"          # cyl and step use severity as their size; wing uses tilt; all sit at `location`
+    tilt: float = 0.0
 
 
 def location_range(length: int) -> tuple[float, float]:
@@ -53,11 +58,33 @@ def peak_heights(c: Clot) -> tuple[int, int]:
     return total - top, top
 
 
+def object_solid(c: Clot) -> np.ndarray:
+    """Cylinder, step or wing in channel heights, x = 0 at `location`. Mirrors sd() in web/ui/js/flow.mjs, which draws them."""
+    x = ((np.arange(NX) - c.location * NX) / INTERIOR)[:, None]
+    y = ((np.arange(NY) - 0.5) / INTERIOR)[None, :]          # the wall surface is halfway between wall row and first fluid row
+    s = c.severity
+    if c.shape == "cyl":
+        return np.hypot(x, y - 0.5) < s / 2
+    if c.shape == "step":                                    # 0.7 long, rounded corners
+        r = min(0.08, s * 0.6)
+        qx, qy = np.abs(x) - 0.35 + r, y - s + r
+        return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) < r
+    t = math.radians(c.tilt)                                 # NACA 0015 outline, 1.1 long
+    a = x * math.cos(t) - (y - 0.5) * math.sin(t)
+    b = x * math.sin(t) + (y - 0.5) * math.cos(t)
+    k = np.clip(a / 1.1 + 0.5, 0, 1)
+    half = 0.825 * (0.2969 * np.sqrt(k) - 0.126 * k - 0.3516 * k**2 + 0.2843 * k**3 - 0.1036 * k**4)
+    return (np.abs(b) < half) & (np.abs(a) < 0.55)
+
+
 def build_mask(c: Clot) -> np.ndarray:
-    """float32 (NX, NY) array, 1 = solid. Same cosine bump as the engine's plaque."""
+    """float32 (NX, NY) array, 1 = solid. The bump is the same cosine as the engine's plaque."""
     mask = np.zeros((NX, NY), dtype=np.float32)
     mask[:, 0] = 1
     mask[:, NY - 1] = 1
+    if c.shape != "narrow":
+        mask[object_solid(c)] = 1
+        return mask
     bot, top = peak_heights(c)
     cx = c.location * NX
     x = np.arange(NX)
@@ -83,6 +110,11 @@ def actual_severity(mask: np.ndarray) -> float:
     return 1 - throat_open_rows(mask) / INTERIOR
 
 
+def blocked(c: Clot) -> float:
+    """Share of the height closed at the tightest point; a wing's comes from its outline, the others set it directly."""
+    return actual_severity(build_mask(c)) if c.shape == "wing" else c.severity
+
+
 def throat_speed(ux: float, severity: float) -> float:
     """Approximate speed at the narrowest point, flux conserved (lattice units)."""
     return ux / max(1 - severity, 0.05)
@@ -91,6 +123,12 @@ def throat_speed(ux: float, severity: float) -> float:
 def validate(tau: float, ux: float, c: Clot) -> list[str]:
     """Human-readable problems; empty when the settings are inside the allowed ranges."""
     p = []
+    if c.shape not in SHAPES:
+        return ["unknown shape"]
+    if c.shape in ("cyl", "step") and c.severity > SIZE_MAX:
+        p.append(f"the {'cylinder' if c.shape == 'cyl' else 'step'} can be at most {SIZE_MAX:.0%} of the channel height")
+    if not TILT_RANGE[0] <= c.tilt <= TILT_RANGE[1]:
+        p.append(f"wing tilt must be between {TILT_RANGE[0]:g} and {TILT_RANGE[1]:g} degrees")
     if not TAU_RANGE[0] <= tau <= TAU_RANGE[1]:
         p.append(f"tau_s must be between {TAU_RANGE[0]} and {TAU_RANGE[1]}")
     if not UX_RANGE[0] <= ux <= UX_RANGE[1]:
@@ -99,7 +137,7 @@ def validate(tau: float, ux: float, c: Clot) -> list[str]:
         p.append(f"severity must be between {SEVERITY_RANGE[0]:.0%} and {SEVERITY_RANGE[1]:.0%}")
     if not LENGTH_RANGE[0] <= c.length <= LENGTH_RANGE[1]:
         p.append(f"bump length must be between {LENGTH_RANGE[0]} and {LENGTH_RANGE[1]} nodes")
-    if throat_speed(ux, c.severity) > THROAT_SPEED_MAX:
+    if throat_speed(ux, blocked(c)) > THROAT_SPEED_MAX:
         p.append("The liquid would move too fast through the narrow part for this solver; lower the inlet speed or the blockage")
     lo, hi = location_range(c.length)
     if not lo <= c.location <= hi:
@@ -110,7 +148,7 @@ def validate(tau: float, ux: float, c: Clot) -> list[str]:
 def risk_warnings(tau: float, ux: float, c: Clot) -> list[str]:
     """Soft warnings for pairs that are inside the ranges but getting risky."""
     w = []
-    if throat_speed(ux, c.severity) > THROAT_SPEED_WARN:
+    if throat_speed(ux, blocked(c)) > THROAT_SPEED_WARN:
         w.append("The flow through the narrow part will be very fast; the run may become unstable.")
     if tau < 0.65:
         w.append("A very thin liquid (low tau_s) is less stable.")
