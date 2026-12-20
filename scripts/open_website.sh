@@ -1,10 +1,10 @@
 #!/bin/bash
 # Starts the FluidFlow web UI in the background and opens it in the browser.
-#   ./open_website.sh          start (or reopen if already running)
-#   ./open_website.sh stop     stop the server
-#   ./open_website.sh --demo   open the Demo mode (no solver)
+#   ./scripts/open_website.sh          start (or reopen if already running)
+#   ./scripts/open_website.sh stop     stop the server
+#   ./scripts/open_website.sh --demo   open the Demo mode (no solver)
 # Your terminal stays free. Log: web/runs/server.log
-cd "$(dirname "$0")" || exit 1
+cd "$(dirname "$0")/.." || exit 1
 PY="${PY:-.venv_lbm/bin/python}"
 mkdir -p web/runs
 PIDFILE=web/runs/server.pid

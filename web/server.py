@@ -1,4 +1,4 @@
-"""Local server: serves web_v3 and relays one solver run to the browser over a WebSocket.
+"""Local server: serves web/ui and relays one solver run to the browser over a WebSocket.
 
     python -m web            # opens the browser
     python -m web --gui      # the engine's own ti.GUI window instead (src/Simulator.py, unchanged)
@@ -30,7 +30,7 @@ from websockets.http11 import Response
 from . import physics, protocol, system
 
 ROOT = Path(__file__).resolve().parent.parent
-STATIC = Path(__file__).resolve().parent.parent / "web_v3"
+STATIC = Path(__file__).resolve().parent / "ui"
 SPLASH = Path(__file__).resolve().parent / "splash.sh"
 RUNS = Path(__file__).resolve().parent / "runs"
 KEEP_RUNS = 7

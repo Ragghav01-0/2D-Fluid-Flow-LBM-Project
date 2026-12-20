@@ -2,5 +2,5 @@
   "framework": null,
   "buildCommand": "",
   "installCommand": "",
-  "outputDirectory": "web_v3"
+  "outputDirectory": "web/ui"
 }

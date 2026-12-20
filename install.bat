@@ -53,10 +53,10 @@ echo Neither Python nor Conda exists in your system.
 goto :fail
 
 :: Runs every step in %SPIN_STEPS% (one "message|command" per line) with the flow
-:: animation (install_animation.ps1), which keeps running between steps. Output is
+:: animation (scripts\install_animation.ps1), which keeps running between steps. Output is
 :: appended to install.log; the tail of it is printed if a step fails.
 :spin
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_animation.ps1" -StepsFile "%SPIN_STEPS%" -Log "%SPIN_LOG%" -StartEpoch %START_EPOCH% -MinDuration 25
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\install_animation.ps1" -StepsFile "%SPIN_STEPS%" -Log "%SPIN_LOG%" -StartEpoch %START_EPOCH% -MinDuration 25
 set "SPIN_RC=%ERRORLEVEL%"
 del "%SPIN_STEPS%" >nul 2>nul
 exit /b %SPIN_RC%

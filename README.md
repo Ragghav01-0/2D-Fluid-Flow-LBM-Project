@@ -84,9 +84,9 @@ Stability limits: Mach `u² < 0.16`, `0.6 < ρ < 1.8`, `τ > 0.5`. All parameter
 - **Analytical solution:** `u(y) = 4 u_max (y/H)(1 - y/H)`
 - **Metric:** L2 relative error `‖u_num − u_ana‖₂ / ‖u_ana‖₂`
 - **Result:** error = 2.85% L2 error norm at 1e-5 tolerance for convergence.
-- **Figure:** `poiseuille_validation.png`
+- **Figure:** `Analysis/figures/poiseuille_validation.png`
 
-![Poiseuille validation: LBM vs analytical velocity profile](poiseuille_validation.png)
+![Poiseuille validation: LBM vs analytical velocity profile](Analysis/figures/poiseuille_validation.png)
 
 ### 6.2 Case B: Grid convergence - Ongoing 
 | Grid | L2 error | Observed order |
@@ -124,7 +124,7 @@ Results/    simulation output (gitignored)
 ## 10. Gallery
 
 ### 10.1 Validation
-![Poiseuille validation: LBM vs analytical velocity profile](poiseuille_validation.png)
+![Poiseuille validation: LBM vs analytical velocity profile](Analysis/figures/poiseuille_validation.png)
 
 
 ## References

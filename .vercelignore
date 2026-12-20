@@ -2,7 +2,8 @@ requirements.txt
 pyproject.toml
 environment.yml
 src
-web
+web/*
+!web/ui
 examples
 Results
 .venv

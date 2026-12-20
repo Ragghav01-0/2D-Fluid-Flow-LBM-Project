@@ -35,8 +35,8 @@ if [ "$CMD" = web ] || [ "$CMD" = demo ]; then
 fi
 
 case "$CMD" in
-  web)    exec ./open_website.sh ;;
-  demo)   exec ./open_website.sh --demo ;;
-  stop)   exec ./open_website.sh stop ;;
+  web)    exec ./scripts/open_website.sh ;;
+  demo)   exec ./scripts/open_website.sh --demo ;;
+  stop)   exec ./scripts/open_website.sh stop ;;
   solver) cd src && exec "$PY" Simulator.py "$@" ;;
 esac
