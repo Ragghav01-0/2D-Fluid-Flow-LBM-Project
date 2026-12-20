@@ -1,0 +1,20 @@
+{
+  "reason": "steps",
+  "steps": 20480,
+  "flow_throughs": 1.0,
+  "residual": 0.021908969803863042,
+  "elapsed_s": 24.19644629099639,
+  "avg_mlups": 222.760492267807,
+  "overall_mlups": 221.8800668260827,
+  "severity": 0.594488188976378,
+  "open_rows_at_throat": 103,
+  "peak_speed": 0.16714420914649963,
+  "peak_speed_x": 361,
+  "speed_up": 2.2285894552866616,
+  "speed_over_inlet": 3.3428841829299927,
+  "dp": 0.011454383532206217,
+  "dp_baseline": 0.0023238658905029297,
+  "effort_ratio": 4.929020895318217,
+  "effort_basis": "measured",
+  "reynolds": 99.21875
+}

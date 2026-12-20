@@ -1,0 +1,10 @@
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/README.md
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/web/ui/index.html
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/dp_vs_theory.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/inertia.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/poiseuille_validation.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/throat_speed.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/verification.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/wss_along_x.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Analysis/figures/wss_top_vs_theory.png
+/Users/ragghav/Documents/FluidFlow_LBM_GpuAcceleration/Results/poiseuille_1024x256.png

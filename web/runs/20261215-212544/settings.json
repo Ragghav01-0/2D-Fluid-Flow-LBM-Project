@@ -1,0 +1,18 @@
+{
+  "tau_s": 0.884,
+  "ux_target": 0.05,
+  "clot": {
+    "severity": 0.6,
+    "symmetric": false,
+    "location": 0.3333333333333333,
+    "length": 450,
+    "lopsided": -1.0
+  },
+  "spf": 20,
+  "turbo": false,
+  "stop": {
+    "mode": "steps",
+    "steps": 20480,
+    "size": "quick"
+  }
+}
