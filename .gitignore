@@ -232,3 +232,6 @@ web/runs/
 
 # Local planning notes
 plans/
+
+# Design notes (local)
+DESIGN.md
