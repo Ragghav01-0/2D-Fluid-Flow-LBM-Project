@@ -1,4 +1,5 @@
 import { h } from '../ui.mjs';
+import { icon } from '../icons.mjs';
 import { gsap, ScrollTrigger } from '../vendor/gsap.mjs';
 import { FlowView, SMAX } from '../flow.mjs';
 
@@ -16,11 +17,14 @@ const ease = t => .5 - .5 * Math.cos(Math.PI * t), cl = v => Math.min(1, Math.ma
 
 export function mount(el, ctx) {
   const { S } = ctx, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, lastRun = S.history[0];
-  const view = new FlowView({ cx: .54, callout: false, label: 'Fluid in a channel. It speeds up and meets obstacles as you scroll.' }); window.__view = view; view.scrim = 1;
+  const view = new FlowView({ cx: .54, callout: false, label: 'Fluid in a channel. It speeds up and meets obstacles as you scroll.' }); window.__view = view;
+  const tall = matchMedia('(max-aspect-ratio: 4/5)'); view.scrim = tall.matches ? 0 : 1;      // on tall phones the channel is a band and the words sit below it, so nothing needs darkening
   const num = h('output', {}, '0.0'), line = h('p', {}, 'The fluid is still. Scroll to push it.');
-  const now = h('div', { class: 'live' }, h('div', { class: 'live-n' }, num, h('small', {}, 'cm/s')), line), hint = h('div', { class: 'push', 'aria-hidden': 'true' }, h('i'));
+  const now = h('div', { class: 'live' }, h('div', { class: 'live-n' }, num, h('small', {}, 'cm/s top speed')), line), hint = h('div', { class: 'push', 'aria-hidden': 'true' }, h('i'));
+  const intro = h('p', { class: 'intro' }, 'A fluid-flow simulator for learning physics.');
+  const hold = h('button', { class: 'btn icon motion', 'aria-label': 'Pause the motion', 'aria-pressed': 'false', onclick: () => { view.paused = !view.paused; journey.classList.toggle('held', view.paused); hold.setAttribute('aria-pressed', String(view.paused)); hold.replaceChildren(icon(view.paused ? 'play' : 'pause', 18)); } }, icon('pause', 18));
   const end = h('div', { class: 'finale' }, h('h1', { class: 'display' }, 'See how fluids move'), h('div', { class: 'row' }, h('a', { class: 'btn primary lg', href: '#/experiment' }, 'Start an experiment'), h('a', { class: 'btn ghost lg', href: lastRun ? `#/summary/${lastRun.id}` : '#/guide' }, lastRun ? 'See your last result' : 'How it works')));
-    const shade = view.gl ? null : h('div', { class: 'shade', 'aria-hidden': 'true' }), journey = h('section', { class: 'journey', style: `--long:${LONG}` }, h('div', { class: 'scene' }, view.el, shade, now, hint, end));
+    const shade = view.gl ? null : h('div', { class: 'shade', 'aria-hidden': 'true' }), journey = h('section', { class: 'journey', style: `--long:${LONG}` }, h('div', { class: 'scene' }, view.el, shade, intro, hold, now, hint, end));
   el.append(journey, h('p', { class: 'small muted foot' }, 'The flow on this page is a stand-in from a small test calculation, not the main solver. A simplified two-dimensional model: read the trends, not the exact numbers.'));
 
   let goal = 0, x = 0, pace = 0, shown = '', first = true, seen = { k: 'clear', v: 0, u: 0, live: false }, wantV = 0, wantK = 'clear';
@@ -42,7 +46,7 @@ export function mount(el, ctx) {
     view.fade = f; if (shade) shade.style.setProperty('--f', f.toFixed(3)); view.set({ power: w, ...(k === 'wing' ? { kind: k, g: Math.min(1, v / .35), s: 15 * Math.max(0, (v - .35) / .65) } : { kind: k, g: 1, s: k === 'clear' ? 0 : v * SMAX[k] }) }); num.textContent = (view.now.peak * 10.5 * w).toFixed(1);
     // the caption belongs to the shape on screen; none is announced while one is on its way
     if (v > .1) say(ACTS.find(a => a[0] === k)[1]); else if (!(calm && wantV > .1)) say(x < .12 ? 'The fluid is still. Scroll to push it.' : x < PUSH || fast >= 2.2 ? 'A push gets it moving. The middle runs fastest.' : 'An open channel again.');
-    end.classList.toggle('on', f > .25); now.classList.toggle('off', f > .05); hint.classList.toggle('off', x > .12);
+    end.classList.toggle('on', f > .25); now.classList.toggle('off', f > .05); hint.classList.toggle('off', x > .12); intro.classList.toggle('off', x > .12);
   }
   return () => { trig.kill(); gsap.killTweensOf(line); view.destroy(); };
 }

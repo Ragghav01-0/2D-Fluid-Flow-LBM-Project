@@ -12,6 +12,7 @@ import asyncio
 import io
 import json
 import mimetypes
+import re
 import shutil
 import subprocess
 import sys
@@ -38,9 +39,16 @@ BASELINES = RUNS / "baselines.json"       # measured clear-vessel pressure drops
 BUSY = ("preparing", "running", "paused", "measuring")
 DOWNLOADABLE = ("summary.json", "settings.json", "profile_ux.csv", "fields.npz", "final_frame.bin")
 SYSTEM_EVERY = 2.0
+RUN_ID = re.compile(r"\d{8}-\d{6}(-\d+)?")      # what start_run names a run folder
 
 #: Flow-throughs for the layman run lengths (a flow-through = the liquid crossing the whole vessel once)
 LENGTHS = {"quick": 1.0, "medium": 2.5, "long": 5.0}
+
+
+def run_dir(name: str) -> Path | None:
+    """The folder of a saved run, or None. Only real run names pass, so '..' or a path can never reach the disk."""
+    d = RUNS / name
+    return d if RUN_ID.fullmatch(name) and d.is_dir() else None
 
 
 def explain_failure(err: dict, settings: dict) -> dict:
@@ -148,7 +156,10 @@ class App:
         for d in sorted(RUNS.iterdir(), reverse=True):
             sj, st = d / "summary.json", d / "settings.json"
             if d.is_dir() and not d.name.startswith("_") and sj.exists() and st.exists():
-                out.append({"id": d.name, "settings": json.loads(st.read_text()), "summary": json.loads(sj.read_text())})
+                try:
+                    out.append({"id": d.name, "settings": json.loads(st.read_text()), "summary": json.loads(sj.read_text())})
+                except (OSError, ValueError):          # a half-written file (crash, full disk): skip that run, keep the site working
+                    continue
         return out
 
     def prune(self) -> None:
@@ -197,6 +208,7 @@ class App:
 
     # ---------------------------------------------------------------- run control
     def build_settings(self, raw: dict) -> tuple[dict | None, list[str]]:
+        # every value from the browser is read inside this try, so a bad one is refused before anything changes
         try:
             clot = physics.Clot(severity=float(raw.get("severity", 0.5)), symmetric=bool(raw.get("symmetric", False)),
                                 location=float(raw.get("location", physics.DEFAULT_LOCATION)),
@@ -205,22 +217,22 @@ class App:
                                 shape=str(raw.get("shape", "narrow")), tilt=float(raw.get("tilt", 0.0)))
             tau = float(raw.get("tau_s", physics.DEFAULT_TAU))
             ux = float(raw.get("ux_target", physics.DEFAULT_UX))
-        except (TypeError, ValueError):
+            problems = physics.validate(tau, ux, clot)
+            stop = raw.get("stop") or {"mode": "converge"}
+            mode = stop.get("mode", "converge")
+            if mode not in ("converge", "steps", "manual"):
+                problems.append("Unknown run length.")
+            s = {"tau_s": tau, "ux_target": ux, "clot": clot.__dict__.copy(), "spf": int(raw.get("spf", 20)),
+                 "turbo": bool(raw.get("turbo", False))}
+            if mode == "steps":
+                n = int(stop.get("steps") or round(LENGTHS.get(stop.get("size", "medium"), 2.5) * physics.flow_through_steps(ux)))
+                s["stop"] = {"mode": "steps", "steps": max(500, min(n, 2_000_000)), "size": stop.get("size")}
+            elif mode == "manual":
+                s["stop"] = {"mode": "manual", "cap": 2_000_000}
+            else:
+                s["stop"] = {"mode": "converge", "cap": 600_000}
+        except (TypeError, ValueError, AttributeError, OverflowError):
             return None, ["Some settings are not valid numbers."]
-        problems = physics.validate(tau, ux, clot)
-        stop = raw.get("stop") or {"mode": "converge"}
-        mode = stop.get("mode", "converge")
-        if mode not in ("converge", "steps", "manual"):
-            problems.append("Unknown run length.")
-        s = {"tau_s": tau, "ux_target": ux, "clot": clot.__dict__.copy(), "spf": int(raw.get("spf", 20)),
-             "turbo": bool(raw.get("turbo", False))}
-        if mode == "steps":
-            n = int(stop.get("steps") or round(LENGTHS.get(stop.get("size", "medium"), 2.5) * physics.flow_through_steps(ux)))
-            s["stop"] = {"mode": "steps", "steps": max(500, min(n, 2_000_000)), "size": stop.get("size")}
-        elif mode == "manual":
-            s["stop"] = {"mode": "manual", "cap": 2_000_000}
-        else:
-            s["stop"] = {"mode": "converge", "cap": 600_000}
         return (None if problems else s), problems
 
     async def start_run(self, raw: dict) -> None:
@@ -355,8 +367,8 @@ class App:
                 elif t == "command":
                     self.command(msg)
                 elif t == "delete_run":
-                    d = RUNS / str(msg.get("id", ""))
-                    if d.parent == RUNS and d.is_dir() and not (self.run and d == self.run.dir):
+                    d = run_dir(str(msg.get("id", "")))
+                    if d and not (self.run and d == self.run.dir):
                         shutil.rmtree(d, ignore_errors=True)
                         self.tell({"type": "history", "history": self.history()})
         except ConnectionClosed:
@@ -389,8 +401,8 @@ class App:
 
     def download(self, path: str):
         parts = path.split("/")                    # /download/<run_id>[/<file>]
-        d = RUNS / parts[2] if len(parts) > 2 else None
-        if d is None or d.parent != RUNS or not d.is_dir():
+        d = run_dir(parts[2]) if len(parts) > 2 else None
+        if d is None:
             return Response(404, "Not Found", Headers([("Content-Type", "text/plain")]), b"no such run")
         if len(parts) > 3:
             name = parts[3]
@@ -421,8 +433,10 @@ class App:
 
 async def amain(port: int, open_browser: bool, static: Path = STATIC) -> None:
     app = App(static)
-    async with serve(app.ws_handler, "127.0.0.1", port, process_request=app.http, max_size=2**20,
-                     compression=None) as server:
+    # only this server's own pages may connect: any other site open in the browser could otherwise drive the solver.
+    # Browsers always send an Origin; None lets local scripts and the tests in (they could reach the files anyway)
+    async with serve(app.ws_handler, "127.0.0.1", port, process_request=app.http, max_size=2**20, compression=None,
+                     origins=[f"http://127.0.0.1:{port}", f"http://localhost:{port}", None]) as server:
         asyncio.ensure_future(app.monitor())
         url = f"http://127.0.0.1:{port}/"
         print(f"LBM web UI running at {url}   (Ctrl+C to quit)", flush=True)

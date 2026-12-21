@@ -1,4 +1,4 @@
-import { h, fmtTime, fmtNum, fmtClock, sparkline, clamp } from '../ui.mjs';
+import { h, fmtTime, fmtNum, fmtClock, sparkline, clamp, radios } from '../ui.mjs';
 import { icon } from '../icons.mjs';
 import { FlowView } from '../flow.mjs';
 import { current, toView, nameOf, unitsFor, rememberUnits } from './experiment.mjs';
@@ -17,7 +17,7 @@ export function mount(el, ctx) {
   const { S, A } = ctx, view = new FlowView({ cx: .42, label: 'The channel in the simulator.' }); window.__view = view;
   const veil = h('div', { class: 'veil' }, h('div', {}, h('b'), h('p', { class: 'small muted' }))), phase = h('span', { class: 'stage-phase' }), source = h('p', { class: 'small muted', style: 'margin-top:12px' });
   view.el.append(veil); const panel = h('div', { class: 'panel' });
-  el.append(h('a', { class: 'crumb', href: '#/experiment' }, icon('back', 18), 'Experiment'), h('div', { class: 'split exp' }, h('div', { class: 'stage-slot' }, view.el, h('div', { class: 'stage-bar' }, phase), h('div', { class: 'legend' }, h('span', {}, 'still'), h('div', { class: 'bar flowbar' }), h('span', {}, '2.2× the open channel')), source), panel));
+  el.append(h('a', { class: 'crumb', href: '#/experiment' }, icon('back', 18), 'Experiment'), h('div', { class: 'split exp' }, h('div', { class: 'stage-slot' }, view.el, h('div', { class: 'stage-bar' }, phase), h('div', { class: 'legend' }, h('span', {}, 'still'), h('div', { class: 'bar flowbar' }), h('span', {}, '2.2× or more')), source), panel));
   let mode = '', tick = () => {}, ux = .05, units = null;
   const list = rows => h('dl', { class: 'summary' }, ...rows.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
   const health = () => { const sys = S.system; return sys && sys.level !== 'ok' ? h('div', { class: `notice ${sys.level === 'critical' ? 'bad' : 'warn'}` }, sys.messages.join(' ')) : null; };
@@ -33,8 +33,8 @@ export function mount(el, ctx) {
     if (A.mode === 'demo') { tick = () => {}; return panel.replaceChildren(...head, h('div', { class: 'notice' }, h('b', {}, 'The solver runs on a computer, not on this website. '), 'You need a Mac, Windows or Linux computer with Python 3.12 or older. On a Chromebook, use the Experiment page instead.'),
       h('ol', { class: 'steps-list' }, h('li', {}, 'Download the project from GitHub.'), h('li', {}, 'Open a terminal in its folder and type ', h('code', {}, './install.sh'), ' once.'), h('li', {}, 'Type ', h('code', {}, './run.sh web'), '. This site opens with the simulator switched on. On Windows, use ', h('code', {}, 'install.bat'), ' and ', h('code', {}, 'run.bat web'), '.')),
       h('a', { class: 'btn primary lg block', href: REPO, target: '_blank', rel: 'noopener' }, 'Get it on GitHub')); }
-    const pick = h('div', { class: 'group choice-list', role: 'radiogroup', 'aria-label': 'Run length' }, LENGTHS.map(([id, n, b]) => h('button', { class: 'choice', role: 'radio', 'aria-checked': String(id === length), onclick: () => { length = id; [...pick.children].forEach((x, i) => x.setAttribute('aria-checked', String(LENGTHS[i][0] === id))); } },
-      h('span', {}, n, h('small', {}, b)), h('span', { class: 't' }, id === 'converge' ? '5 to 10 min' : id === 'manual' ? 'no limit' : time(id)))));
+    const pick = radios(h('div', { class: 'group choice-list', role: 'radiogroup', 'aria-label': 'Run length' }, LENGTHS.map(([id, n, b]) => h('button', { class: 'choice', role: 'radio', 'aria-checked': String(id === length), onclick: () => { length = id; [...pick.children].forEach((x, i) => x.setAttribute('aria-checked', String(LENGTHS[i][0] === id))); } },
+      h('span', {}, n, h('small', {}, b)), h('span', { class: 't' }, id === 'converge' ? '5 to 10 min' : id === 'manual' ? 'no limit' : time(id))))));
     tick = () => { const cool = S.cooldown.active, measuring = S.state.state === 'measuring', lost = A.mode !== 'live'; btn.disabled = cool || lost || !!c.problem;
       btn.replaceChildren(...(lost ? ['Solver not connected'] : cool ? [`Resting… ${fmtClock(ctx.remainingCooldown())}`] : [icon('play'), 'Run']));
       note.textContent = lost ? 'It has closed. Start it again, then reload this page.' : cool ? S.cooldown.reason || 'Runs are spaced out so your computer can cool down.' : measuring ? 'The solver is still measuring a clear channel for your last result. Starting a new run stops that.' : 'It runs on this computer and uses all of its power for a while.'; };

@@ -1,5 +1,5 @@
 // The channel window: recorded velocity fields, reshaped and blended on the GPU. Units: channel height = 1, speed 1 = the open channel's top speed.
-// The recorded fields in data.js are stand-ins from a small test calculation, not from the project's solver; live() shows the solver's own frames.
+// The recorded fields (data.js and data/<shape>.json) are stand-ins from a small test calculation, not from the project's solver; live() shows the solver's own frames.
 import { h } from './ui.mjs';
 const { w: FW, h: FH, x0: FX, len: FL, res: RES, k: RAW } = window.FLOW;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -11,10 +11,14 @@ export const clearDp = re => 12 * 3.6 / re * .954;           // straight channel
 /** One recorded size at any Reynolds number in range: the same shape at two recorded values, blended. */
 /** velocity plus stream function (the flow summed up from the floor), packed for the GPU */
 function pack(f) { const o = new Float32Array(FW * FH * 4); for (let i = 0; i < FW; i++) { let t = 0; for (let j = 0; j < FH; j++) { const k = j * FW + i, u = f[k * 2]; t += u / FH / 2; o[k * 4] = u; o[k * 4 + 1] = f[k * 2 + 1]; o[k * 4 + 2] = t; t += u / FH / 2; } } return o; }
-const memo = new Map(), clear4 = pack(clear);
+const memo = new Map(), clear4 = pack(clear), got = {}, wait = {};
+/** each shape's fields come in their own file; until it arrives the shape is drawn around a plain flow */
+export const ready = kind => got[kind] || !RAW[kind] ? Promise.resolve() : (wait[kind] ||= fetch(new URL(`../data/${kind}.json`, import.meta.url)).then(r => r.json()).then(a => { RAW[kind].forEach((x, i) => x.r.forEach((r, n) => { r.d = a[i][n]; })); got[kind] = true; }));
+Object.keys(RAW).reduce((p, k) => p.then(() => ready(k)), Promise.resolve()).catch(e => console.warn('Flow data did not load:', e.message));
 function frame(kind, i, re) {
   const L = RAW[kind]; if (i < 0) return { s: 0, peak: 1, top: 1, bot: 1, dp: clearDp(re), f: clear, id: 'c' };
   let n = 0; while (n < RES.length - 2 && re > RES[n + 1]) n++; const t = Math.round(clamp(Math.log(re / RES[n]) / Math.log(RES[n + 1] / RES[n]), 0, 1) * 240) / 240, id = `${kind}${i}${n}${t}`;
+  if (!got[kind]) { const a = L[i].r[n], b = L[i].r[n + 1], m = k => a[k] * (1 - t) + b[k] * t; return { s: L[i].s, peak: m('peak'), top: m('top'), bot: m('bot'), dp: Math.exp(Math.log(a.dp) * (1 - t) + Math.log(b.dp) * t), f: clear, id: 'c' }; }
   if (!memo.has(id)) { if (memo.size > 24) memo.delete(memo.keys().next().value); const a = dec(L[i].r[n]), b = dec(L[i].r[n + 1]), m = k => a[k] * (1 - t) + b[k] * t, f = new Float32Array(a.f.length); for (let q = 0; q < f.length; q++) f[q] = a.f[q] * (1 - t) + b.f[q] * t; memo.set(id, { s: L[i].s, peak: m('peak'), top: m('top'), bot: m('bot'), dp: Math.exp(Math.log(a.dp) * (1 - t) + Math.log(b.dp) * t), f, id }); }
   return memo.get(id);
 }
@@ -99,7 +103,7 @@ export class FlowView {
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(this.el); this.seen = true; this.io = new IntersectionObserver(e => { this.seen = e.at(-1).isIntersecting; }); this.io.observe(this.el);
     this.set({}); let last = performance.now(); const tick = now => { this.raf = requestAnimationFrame(tick); const raw = now - last; last = now; if (this.seen && !document.hidden) this.step(raw); }; this.raf = requestAnimationFrame(tick);
   }
-  destroy() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
+  destroy() { this.gone = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
   init() {
     const gl = this.c1.getContext('webgl2', { antialias: false, powerPreference: 'low-power' }); if (!gl) return null; if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; }, vs = '#version 300 es\nlayout(location=0) in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
@@ -114,7 +118,7 @@ export class FlowView {
   /** kind 'clear' | 'narrow' | 'cyl' | 'step' | 'wing'; s = its size (wing: degrees); g = how far the wing has grown; re; pace = streak speed */
   set(o) {
     Object.assign(this, o); const re = clamp(this.re, ...RE); if (this.frames) { this.A = this.B = this.frames; this.frames.s = this.s; this.mix = 0; this.dirty = true; this.pin(); return; }
-    Object.assign(this, pick(this.kind, this.s, re));
+    Object.assign(this, pick(this.kind, this.s, re)); const k = this.kind; if (RAW[k] && !got[k]) ready(k).then(() => { if (this.kind === k && !this.gone) this.set({}); });
     this.dirty = true; this.pin();
   }
   /** show a solver frame instead of the recorded flows; live(null) goes back */

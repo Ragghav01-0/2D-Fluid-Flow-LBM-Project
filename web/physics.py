@@ -145,16 +145,6 @@ def validate(tau: float, ux: float, c: Clot) -> list[str]:
     return p
 
 
-def risk_warnings(tau: float, ux: float, c: Clot) -> list[str]:
-    """Soft warnings for pairs that are inside the ranges but getting risky."""
-    w = []
-    if throat_speed(ux, blocked(c)) > THROAT_SPEED_WARN:
-        w.append("The flow through the narrow part will be very fast; the run may become unstable.")
-    if tau < 0.65:
-        w.append("A very thin liquid (low tau_s) is less stable.")
-    return w
-
-
 def viscosity(tau: float) -> float:
     return (tau - 0.5) / 3.0
 

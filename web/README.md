@@ -11,7 +11,7 @@ python3 -m web --port 9000 --no-browser
 
 Needs `taichi`, `numpy`, `websockets`, `psutil` (the first two are in `../requirements.txt`; packaging is handled separately).
 The same files are the hosted site. There, or with `?demo`, nothing can be run: Home and Experiment work from the stand-in flows in
-`ui/data.js` (a small test calculation, **not** this solver), and "Run the simulator" explains how to install it.
+`ui/data.js` and `ui/data/` (a small test calculation, **not** this solver), and "Run the simulator" explains how to install it.
 
 ## How it fits together
 

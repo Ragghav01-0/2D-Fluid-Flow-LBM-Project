@@ -11,8 +11,10 @@ numpy==2.4.6
 packaging==26.2
 pillow==12.3.0
 Pygments==2.20.0
+psutil==7.2.2
 pyparsing==3.3.2
 python-dateutil==2.9.0.post0
 rich==15.0.0
 six==1.17.0
 taichi==1.7.4
+websockets==17.3

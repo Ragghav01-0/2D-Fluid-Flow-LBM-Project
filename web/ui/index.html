@@ -6,9 +6,9 @@
 <title>ENSKOG</title>
 <meta name="description" content="See how fluids move. Change the shape, speed and thickness in a small channel, then run a real lattice Boltzmann simulation on your own computer. An educational physics model.">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
-<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2">
+<link rel="preload" href="fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css"><link rel="stylesheet" href="css/components.css"><link rel="stylesheet" href="css/screens.css">
-<script>try { const t = JSON.parse(localStorage.getItem('vfl-theme-pref') || '"dark"'); const sys = matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : (sys ? 'dark' : 'light'); const a = JSON.parse(localStorage.getItem('vfl-accent') || 'null'); if (a) { const d = document.documentElement.dataset.theme === 'dark'; document.documentElement.style.setProperty('--accent', d ? a.dark : a.light); document.documentElement.style.setProperty('--link', d ? a.dark : a.light); } } catch (_) {}</script>
+<script>try { const t = JSON.parse(localStorage.getItem('vfl-theme-pref') || '"dark"'); const sys = matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.dataset.theme = t === 'light' || t === 'dark' ? t : (sys ? 'dark' : 'light'); const a = JSON.parse(localStorage.getItem('vfl-accent') || 'null'); if (a) { const d = document.documentElement.dataset.theme === 'dark'; document.documentElement.style.setProperty('--accent', d ? a.dark : a.light); document.documentElement.style.setProperty('--link', d ? a.dark : `color-mix(in srgb, ${a.light} 84%, #000)`); document.documentElement.style.setProperty('--accent-fill', a.light); } } catch (_) {}</script>
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>

@@ -26,11 +26,11 @@ if [ -z "$PY" ] || ! "$PY" -c 'import taichi' >/dev/null 2>&1; then
 fi
 export PY
 
-# The web server needs two packages the installers do not list; add them once.
+# Older installs lack the web server's two packages; add them once (same versions as requirements.txt).
 if [ "$CMD" = web ] || [ "$CMD" = demo ]; then
   "$PY" -c 'import websockets, psutil' >/dev/null 2>&1 || {
     echo "Installing the web server packages (one time)..."
-    "$PY" -m pip install --quiet websockets psutil || { echo "Could not install websockets and psutil." >&2; exit 1; }
+    "$PY" -m pip install --quiet websockets==17.3 psutil==7.2.2 || { echo "Could not install websockets and psutil." >&2; exit 1; }
   }
 fi
 
