@@ -1,7 +1,8 @@
 @font-face { font-family: "Inter"; src: url("../fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-style: normal; font-display: swap; }
 
 :root {
-  --accent: #0071e3; --accent-ink: #ffffff; --link: #0066cc;
+  --accent: #0071e3; --accent-ink: #ffffff; --link: #005fbf;
+  --accent-fill: #0071e3;   /* filled buttons: the light-theme accent in both themes, so white text on it stays readable */
   --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 42%, transparent);
 
@@ -50,7 +51,9 @@ html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; color: var(--ink); font: 400 17px/1.47 var(--font-sans); letter-spacing: 0; background: var(--bg); -webkit-font-smoothing: antialiased; transition: background-color var(--t-med) var(--ease), color var(--t-med) var(--ease); }
 h1, h2, h3, h4, p, dl, dd { margin: 0; }
-h1, h2, h3 { font-weight: 600; }
+h1, h2, h3 { font-weight: 600; text-wrap: balance; }
+p { text-wrap: pretty; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h1 { font-size: clamp(32px, 4.4vw, 48px); line-height: 1.08; letter-spacing: -.03em; }
 h2 { font-size: clamp(24px, 2.6vw, 32px); line-height: 1.125; letter-spacing: -.024em; }
 h3 { font-size: 21px; line-height: 1.19; letter-spacing: -.018em; }
@@ -63,7 +66,7 @@ a { color: var(--link); text-decoration: none; } a:hover { text-decoration: unde
 ::selection { background: var(--accent-soft); }
 * { scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 input, button, select { caret-color: var(--accent); }
-.skip-link { position: fixed; left: 12px; top: -60px; z-index: 100; padding: 10px 18px; background: var(--accent); color: var(--accent-ink); border-radius: var(--r-pill); transition: top var(--t-fast) var(--ease); }
+.skip-link { position: fixed; left: 12px; top: -60px; z-index: 100; padding: 10px 18px; background: var(--accent-fill); color: var(--accent-ink); border-radius: var(--r-pill); transition: top var(--t-fast) var(--ease); }
 .skip-link:focus { top: 8px; }
 #main:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; } }

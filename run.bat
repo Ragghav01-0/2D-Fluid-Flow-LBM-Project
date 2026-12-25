@@ -38,7 +38,7 @@ if /i "%CMD%"=="solver" (
 "%PY%" -c "import websockets, psutil" >nul 2>nul
 if errorlevel 1 (
     echo Installing the web server packages ^(one time^)...
-    "%PY%" -m pip install --quiet websockets psutil
+    "%PY%" -m pip install --quiet websockets==17.3 psutil==7.2.2
     if errorlevel 1 (
         echo Could not install websockets and psutil.
         exit /b 1

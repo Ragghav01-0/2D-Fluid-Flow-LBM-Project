@@ -1,5 +1,5 @@
 // The channel window: recorded velocity fields, reshaped and blended on the GPU. Units: channel height = 1, speed 1 = the open channel's top speed.
-// The recorded fields in data.js are stand-ins from a small test calculation, not from the project's solver; live() shows the solver's own frames.
+// The recorded fields (data.js and data/<shape>.json) are stand-ins from a small test calculation, not from the project's solver; live() shows the solver's own frames.
 import { h } from './ui.mjs';
 const { w: FW, h: FH, x0: FX, len: FL, res: RES, k: RAW } = window.FLOW;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
@@ -11,10 +11,14 @@ export const clearDp = re => 12 * 3.6 / re * .954;           // straight channel
 /** One recorded size at any Reynolds number in range: the same shape at two recorded values, blended. */
 /** velocity plus stream function (the flow summed up from the floor), packed for the GPU */
 function pack(f) { const o = new Float32Array(FW * FH * 4); for (let i = 0; i < FW; i++) { let t = 0; for (let j = 0; j < FH; j++) { const k = j * FW + i, u = f[k * 2]; t += u / FH / 2; o[k * 4] = u; o[k * 4 + 1] = f[k * 2 + 1]; o[k * 4 + 2] = t; t += u / FH / 2; } } return o; }
-const memo = new Map(), clear4 = pack(clear);
+const memo = new Map(), clear4 = pack(clear), got = {}, wait = {};
+/** each shape's fields come in their own file; until it arrives the shape is drawn around a plain flow */
+export const ready = kind => got[kind] || !RAW[kind] ? Promise.resolve() : (wait[kind] ||= fetch(new URL(`../data/${kind}.json`, import.meta.url)).then(r => r.json()).then(a => { RAW[kind].forEach((x, i) => x.r.forEach((r, n) => { r.d = a[i][n]; })); got[kind] = true; }));
+Object.keys(RAW).reduce((p, k) => p.then(() => ready(k)), Promise.resolve()).catch(e => console.warn('Flow data did not load:', e.message));
 function frame(kind, i, re) {
   const L = RAW[kind]; if (i < 0) return { s: 0, peak: 1, top: 1, bot: 1, dp: clearDp(re), f: clear, id: 'c' };
   let n = 0; while (n < RES.length - 2 && re > RES[n + 1]) n++; const t = Math.round(clamp(Math.log(re / RES[n]) / Math.log(RES[n + 1] / RES[n]), 0, 1) * 240) / 240, id = `${kind}${i}${n}${t}`;
+  if (!got[kind]) { const a = L[i].r[n], b = L[i].r[n + 1], m = k => a[k] * (1 - t) + b[k] * t; return { s: L[i].s, peak: m('peak'), top: m('top'), bot: m('bot'), dp: Math.exp(Math.log(a.dp) * (1 - t) + Math.log(b.dp) * t), f: clear, id: 'c' }; }
   if (!memo.has(id)) { if (memo.size > 24) memo.delete(memo.keys().next().value); const a = dec(L[i].r[n]), b = dec(L[i].r[n + 1]), m = k => a[k] * (1 - t) + b[k] * t, f = new Float32Array(a.f.length); for (let q = 0; q < f.length; q++) f[q] = a.f[q] * (1 - t) + b.f[q] * t; memo.set(id, { s: L[i].s, peak: m('peak'), top: m('top'), bot: m('bot'), dp: Math.exp(Math.log(a.dp) * (1 - t) + Math.log(b.dp) * t), f, id }); }
   return memo.get(id);
 }
@@ -40,14 +44,20 @@ vec3 tx(sampler2D T,vec2 p){ vec2 sz=vec2(textureSize(T,0)),c=vec2((p.x+FX)/FL,c
   vec2 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.,g0=w0+w1,g1=w2+w3,h0=(i-.5+w1/g0)/sz,h1=(i+1.5+w3/g1)/sz;
   return (texture(T,h0).rgb*g0.x+texture(T,vec2(h1.x,h0.y)).rgb*g1.x)*g0.y+(texture(T,vec2(h0.x,h1.y)).rgb*g0.x+texture(T,h1).rgb*g1.x)*g1.y;}
 void main(){ vec2 p=vec2((uv.x-cx)*asp,uv.y); vec3 v=mix(tx(A,warp(p,sa)),tx(B,warp(p,sb)),mixv); if(kind==4)v=mix(tx(C,p),v,clamp(g*1.2-.2,0.,1.)); o=vec4(v,1.); }`;
-const FS2 = HEAD + `uniform sampler2D V,N; uniform float px,low,power,time,scrim,fade,pace;
+const LIB = HEAD + `uniform sampler2D V; uniform float px,power;
 float sd(vec2 p){ float x=p.x,y=p.y;
   if(kind==1){float h=.5*s*bump(x);return min(y-h,1.-h-y);} if(kind==2)return s>.004?length(p-vec2(0,.5))-s*.5:9.;
   if(kind==3){if(s<.004)return 9.;float r=min(.08,s*.6);vec2 q=vec2(abs(x)-.35+r,y-s+r);return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
   if(kind==4&&g>.02){float t=radians(s);vec2 d=(p-vec2(0,.5))/g,a=vec2(d.x*cos(t)-d.y*sin(t),d.x*sin(t)+d.y*cos(t));float c=clamp(a.x/1.1+.5,0.,1.),h=.825*(.2969*sqrt(c)-.126*c-.3516*c*c+.2843*c*c*c-.1036*c*c*c*c);vec2 m=vec2(abs(a.x)-.55,abs(a.y)-h);return (max(m.x,m.y)>0.?length(max(m,0.)):max(m.x,m.y))*g;} return 9.;}
 vec3 ramp(float v){ vec3 c=mix(vec3(.022,.066,.172),vec3(.05,.15,.36),smoothstep(0.,.5,v)); c=mix(c,vec3(.07,.34,.78),smoothstep(.45,1.02,v)); c=mix(c,vec3(.04,.52,1.),smoothstep(1.,1.36,v)); c=mix(c,vec3(.49,.48,1.),smoothstep(1.3,1.62,v)); c=mix(c,vec3(1.,.39,.51),smoothstep(1.56,1.88,v)); return mix(c,vec3(1.,.62,.04),smoothstep(1.84,2.16,v)); }
 float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){ vec2 p=vec2((uv.x-cx)*asp,uv.y),v=texture(V,uv).rg; float d=sd(p),e=px*1.1,q=length(v)*smoothstep(0.,kind==4?.016:kind==2?min(.035,s*.1+.002):.035,d)*power;
+`;
+// the fluid alone: soft by nature, so it can be drawn small and stretched
+const FS2 = LIB + `uniform sampler2D N; uniform float low,time,pace,scrim,fade;
+void main(){ vec2 p=vec2((uv.x-cx)*asp,uv.y),v=texture(V,uv).rg; float d=sd(p),dim=1.;
+  if(scrim>0.){ vec2 k=(uv-vec2(.2,-.04))/vec2(.62,.6); dim=(1.-.86*scrim*(1.-smoothstep(.3,1.,length(k))))*(1.-scrim*mix(.82,0.,smoothstep(0.,.42,uv.y)))*(1.-.62*fade)*(1.-.72*scrim*smoothstep(.84,1.,uv.y)); }      // calm ground for the words, kept in alpha for the obstacle
+  if(d<-px*3.){ o=vec4(0.,0.,0.,dim); return; }      // hidden behind the obstacle
+  float q=length(v)*smoothstep(0.,kind==4?.016:kind==2?min(.035,s*.1+.002):.035,d)*power;
   vec3 c=ramp(q);
   // dye in water: long unbroken threads along the fluid's own paths, each carried at the true local speed, so the middle slides past the edges.
   // Two copies half a cycle apart hide the moment each one starts again.
@@ -57,14 +67,15 @@ void main(){ vec2 p=vec2((uv.x-cx)*asp,uv.y),v=texture(V,uv).rg; float d=sd(p),e
     f+=w*(texture(N,vec2(Y*.0105,h*.022+.6)).r-.5)*.7; }      // soft fronts of dye: the middle runs ahead, so they bow downstream
   f=clamp(f/sqrt(e2),-1.,1.); c*=1.+f*.60*l; c+=max(f,0.)*max(f,0.)*l*l*.085*vec3(.6,.82,1.);      // depth in the gaps, a little light on the crests
   c+=vec3(.012,.030,.075)*(1.-.8*power)*exp(-2.2*dot(uv-vec2(.5,.62),uv-vec2(.5,.62))*4.);      // a little light in the resting fluid
-    // solids: a lit edge that picks up the colour of the fluid beside it, falling away into shadow
-  if(d<e){ // solid: machined metal. A rounded edge turns towards the light, the face is flat, so the middle is never darker than the rim
-    vec2 n=vec2(sd(p+vec2(.004,0.))-sd(p-vec2(.004,0.)),sd(p+vec2(0.,.004))-sd(p-vec2(0.,.004))); n/=max(length(n),1e-5); float in_=max(-d,0.);
+  c=c*dim+(hash(uv*917.)-.5)/200.; o=vec4(c,dim); }`;
+// the obstacle on top, always at the screen's own resolution so its outline stays sharp. Dark and matte, lit only by the fluid passing its edge
+const FS3 = LIB + `uniform sampler2D F; uniform float css;
+void main(){ vec2 p=vec2((uv.x-cx)*asp,uv.y); vec4 f=texture(F,uv); vec3 c=f.rgb; float d=sd(p);
+  if(d<-.16)c=vec3(.030,.038,.056)*f.a;      // the plain middle
+  else if(d<px){ vec2 n=vec2(sd(p+vec2(.002,0.))-sd(p-vec2(.002,0.)),sd(p+vec2(0.,.002))-sd(p-vec2(0.,.002))); float l=length(n); n/=max(l,1e-5); d/=max(l/.004,1.); float in_=max(-d,0.);      // true distance, so the line is as thick on a slope as on the flat
     vec3 near=vec3(0.); for(int k=0;k<4;k++){ vec2 w=p+n*(in_+.045+.035*float(k)); near+=ramp(length(texture(V,vec2(w.x/asp+cx,clamp(w.y,.02,.98))).rg)*power)*.25; }      // colour of the fluid passing beside this edge
-    // dark and matte, lit only by the fluid passing its edge; a faint blue floor keeps the outline visible beside slow fluid
-    float line=1.-smoothstep(px*1.2,px*3.4,in_); vec3 body=vec3(.030,.038,.056)+near*.66*exp(-in_/.027)+vec3(.035,.06,.11)*exp(-in_/.045)+(near*.75+vec3(.10,.17,.30))*line; c=mix(body,c,smoothstep(-e,e,d)); }
-  if(scrim>0.){ vec2 k=(uv-vec2(.2,-.04))/vec2(.62,.6); c*=(1.-.86*scrim*(1.-smoothstep(.3,1.,length(k))))*(1.-scrim*mix(.82,0.,smoothstep(0.,.42,uv.y))); c*=1.-.62*fade; c*=1.-.72*scrim*smoothstep(.84,1.,uv.y); }      // calm ground for the words
-  c+=(hash(uv*917.)-.5)/200.; o=vec4(c,1.); }`;
+    float line=1.-smoothstep(css*1.5-px*.6,css*1.5+px*.6,in_); vec3 body=vec3(.030,.038,.056)+near*.30*exp(-in_/.022)+vec3(.02,.035,.065)*exp(-in_/.045); body=mix(body,near*1.25+vec3(.12,.20,.34),line); c=mix(body*f.a+(hash(uv*917.)-.5)/200.,c,smoothstep(-px*.6,px*.6,d)); }
+  o=vec4(c,1.); }`;
 /** soft, seamless noise: blurred twice so neighbouring samples agree and the combed threads stay smooth */
 function silk() { const n = 256; let a = Float32Array.from({ length: n * n }, Math.random); for (let k = 0; k < 2; k++) { const b = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let t = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) t += a[((y + j + n) % n) * n + (x + i + n) % n] * (2 - Math.abs(i)) * (2 - Math.abs(j)); b[y * n + x] = t / 16; } a = b; } return Uint8Array.from(a, v => clamp((v - .5) * 2.6 + .5, 0, 1) * 255); }
 /** One solver frame (speed only, walls included, row 0 at the top) as a field on our grid; `ux` is the open channel's top speed.
@@ -92,7 +103,7 @@ export class FlowView {
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(this.el); this.seen = true; this.io = new IntersectionObserver(e => { this.seen = e.at(-1).isIntersecting; }); this.io.observe(this.el);
     this.set({}); let last = performance.now(); const tick = now => { this.raf = requestAnimationFrame(tick); const raw = now - last; last = now; if (this.seen && !document.hidden) this.step(raw); }; this.raf = requestAnimationFrame(tick);
   }
-  destroy() { cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
+  destroy() { this.gone = true; cancelAnimationFrame(this.raf); this.ro.disconnect(); this.io.disconnect(); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); }
   init() {
     const gl = this.c1.getContext('webgl2', { antialias: false, powerPreference: 'low-power' }); if (!gl) return null; if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; }, vs = '#version 300 es\nlayout(location=0) in vec2 p;out vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}';
@@ -101,19 +112,22 @@ export class FlowView {
     const tex = (unit, wrap) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[10241, 9729], [10240, 9729], [10242, wrap], [10243, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; };
     this.p1 = prog(FS1); this.p2 = prog(FS2); gl.useProgram(this.p1.p); this.tex = [0, 1, 2].map(i => { tex(i, 33071); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, FW, FH, 0, gl.RGBA, gl.FLOAT, clear4); gl.uniform1i(this.p1.U['ABC'[i]], i); return 'c'; });
     const vt = tex(3, 33071); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 448, 256, 0, gl.RGBA, gl.HALF_FLOAT, null); this.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, vt, 0); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
-    tex(4, 10497); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, silk()); gl.useProgram(this.p2.p); gl.uniform1i(this.p2.U.V, 3); gl.uniform1i(this.p2.U.N, 4); return gl;
+    tex(4, 10497); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 256, 256, 0, gl.RED, gl.UNSIGNED_BYTE, silk()); gl.useProgram(this.p2.p); gl.uniform1i(this.p2.U.V, 3); gl.uniform1i(this.p2.U.N, 4);
+    this.ft = tex(5, 33071); this.fb2 = gl.createFramebuffer(); this.p3 = prog(FS3); gl.useProgram(this.p3.p); gl.uniform1i(this.p3.U.V, 3); gl.uniform1i(this.p3.U.F, 5); return gl;
   }
   /** kind 'clear' | 'narrow' | 'cyl' | 'step' | 'wing'; s = its size (wing: degrees); g = how far the wing has grown; re; pace = streak speed */
   set(o) {
     Object.assign(this, o); const re = clamp(this.re, ...RE); if (this.frames) { this.A = this.B = this.frames; this.frames.s = this.s; this.mix = 0; this.dirty = true; this.pin(); return; }
-    Object.assign(this, pick(this.kind, this.s, re));
+    Object.assign(this, pick(this.kind, this.s, re)); const k = this.kind; if (RAW[k] && !got[k]) ready(k).then(() => { if (this.kind === k && !this.gone) this.set({}); });
     this.dirty = true; this.pin();
   }
   /** show a solver frame instead of the recorded flows; live(null) goes back */
   live(frame, ux) { this.frames = frame && fromFrame(frame, ux, this.count = (this.count || 0) + 1); this.set({ pace: 1 }); }
   get now() { const m = k => this.A[k] + (this.B[k] - this.A[k]) * this.mix, w = this.kind === 'wing' ? this.g : 1, d = clearDp(clamp(this.re, ...RE)); return { peak: 1 + (m('peak') - 1) * w, sides: 1 + (m('top') / m('bot') - 1) * w, dp: d + (m('dp') - d) * w }; }
   pin() { const { s, kind } = this, P = { clear: [0, .5], narrow: [.04, .5], cyl: [.04, .75 + s / 4], step: [.06, (1 + s) / 2], wing: [-.3, .8] }[kind], n = this.now; this.fig.textContent = `${(kind === 'wing' ? n.sides : n.peak).toFixed(1)}×`; this.sub.textContent = kind === 'wing' ? 'over the top, against underneath' : 'the open channel’s speed'; if (this.W) { this.call.style.left = `${(P[0] / this.asp + this.cx) * 100}%`; this.call.style.top = `${(1 - P[1]) * 100}%`; } this.el.setAttribute('aria-label', `${this.label} Fastest fluid: ${n.peak.toFixed(1)} times the open channel.`); }
-  size() { const r = this.el.getBoundingClientRect(); if (!r.width) return; this.W = r.width; this.H = r.height; this.asp = this.W / this.H; const d = Math.min(devicePixelRatio || 1, 2), fit = n => Math.sqrt(n / (this.W * this.H)); for (const [c, k] of [[this.c1, this.tier ? Math.min(d, fit(2.2e6)) : Math.min(.8, fit(2.6e5))], [this.c2, this.tier ? d : 1]]) { c.width = Math.round(this.W * k); c.height = Math.round(this.H * k); } const v = getComputedStyle(document.documentElement).getPropertyValue('--stage-wall').trim(); this.wall = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255); this.seed(); this.pin(); this.dirty = true; }
+  size() { const r = this.el.getBoundingClientRect(); if (!r.width) return; this.W = r.width; this.H = r.height; this.asp = this.W / this.H; const d = Math.min(devicePixelRatio || 1, 2), fit = n => Math.sqrt(n / (this.W * this.H)), k = this.tier ? Math.min(d, fit(2.2e6)) : Math.min(.8, fit(2.6e5)); for (const [c, q] of [[this.c1, this.slow ? k : d], [this.c2, this.tier ? d : 1]]) { c.width = Math.round(this.W * q); c.height = Math.round(this.H * q); }
+    if (this.gl) { const { gl } = this; this.fw = Math.round(this.W * k); this.fh = Math.round(this.H * k); gl.activeTexture(gl.TEXTURE5); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.fw, this.fh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb2); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.ft, 0); }
+    const v = getComputedStyle(document.documentElement).getPropertyValue('--stage-wall').trim(); this.wall = [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255); this.seed(); this.pin(); this.dirty = true; }
   solid(x, y) { const { s, kind } = this; switch (kind) {
     case 'narrow': { const q = Math.abs(x) < .75 ? .25 * s * (1 + Math.cos(4.18879 * x)) : 0; return Math.min(y - q, 1 - q - y); }
     case 'cyl': return s ? Math.hypot(x, y - .5) - s / 2 : 9; case 'step': return s < .004 ? 9 : Math.max(Math.abs(x) - .35, y - s);
@@ -128,13 +142,15 @@ export class FlowView {
   seed() { this.P = Array.from({ length: Math.round((this.tier ? 340 : 110) * clamp(this.W / 700, .5, 1.4)) }, () => { const p = this.rnd(); p.a = Math.random() * p.l; return p; }); }
   step(raw) {
     if (!this.W) return; const dt = Math.min(.04, raw / 1000), move = !this.paused && !still.matches; this.onstep?.(Math.min(.1, raw / 1000)); if (move) this.time += dt * .9; if (move || this.dirty) { this.draw(); this.streaks(move ? dt : 0); this.dirty = false; }
-    this.ms.push(raw); if (this.ms.length >= 60) { const a = this.ms.reduce((x, y) => x + y) / 60; this.ms = []; this.fps = 1000 / a; if (!this.forced && this.gl) { if (!this.tier) { this.good = a < 17.5 ? this.good + 1 : 0; if (this.good >= 2) { this.tier = 1; this.size(); } } else if (a > 23) { this.tier = 0; this.good = -99; this.size(); } } }
+    if (raw < 250) this.ms.push(raw);      // a longer gap is the tab coming back, not a slow computer
+    if (this.ms.length >= 60) { const a = this.ms.reduce((x, y) => x + y) / 60; this.ms = []; this.fps = 1000 / a; if (!this.forced && this.gl) { if (!this.tier) { this.good = a < 17.5 ? this.good + 1 : 0; if (this.good >= 2) { this.tier = 1; this.slow = false; this.size(); } else if (a > 40 && !this.slow) { this.slow = true; this.size(); } } else if (a > 23) { this.tier = 0; this.good = -99; this.size(); } } }
   }
   draw() {
     const { gl, A, B } = this; if (!gl) return this.plain(); [A, B].forEach((f, i) => { if (this.tex[i] !== f.id) { gl.activeTexture(gl.TEXTURE0 + i); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FW, FH, gl.RGBA, gl.FLOAT, f.f4 ||= f.f === clear ? clear4 : pack(f.f)); this.tex[i] = f.id; this.shape = 0; } });
-    const all = { asp: this.asp, cx: this.cx, s: this.s, g: this.g, mixv: this.mix, sa: A.s, sb: B.s, px: 1 / this.c1.height, low: this.tier ? 0 : 1, scrim: this.scrim, fade: this.fade, pace: this.pace, power: this.power, time: this.time % 1000 }, put = ({ p, U }) => { gl.useProgram(p); for (const k in all) if (U[k]) gl.uniform1f(U[k], all[k]); gl.uniform1i(U.kind, KIND[this.kind] || 0); };
+    const all = { asp: this.asp, cx: this.cx, s: this.s, g: this.g, mixv: this.mix, sa: A.s, sb: B.s, px: 0, css: 1 / this.H, low: this.tier ? 0 : 1, scrim: this.scrim, fade: this.fade, pace: this.pace, power: this.power, time: this.time % 1000 }, put = ({ p, U }) => { gl.useProgram(p); for (const k in all) if (U[k]) gl.uniform1f(U[k], all[k]); gl.uniform1i(U.kind, KIND[this.kind] || 0); };
     const key = [this.kind, this.s, this.g, this.asp, this.mix].join(); if (key !== this.shape) { this.shape = key; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, 448, 256); put(this.p1); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.c1.width, this.c1.height); put(this.p2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const pass = (fb, w, hh, prog) => { gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, hh); all.px = 1 / hh; put(prog); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    pass(this.fb2, this.fw, this.fh, this.p2); pass(null, this.c1.width, this.c1.height, this.p3);
   }
   plain() { const w = 200, hh = Math.round(w / this.asp), c = this.pc ||= h('canvas'); c.width = w; c.height = hh; const x = c.getContext('2d'), im = x.createImageData(w, hh);
     for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) { const X = ((i + .5) / w - this.cx) * this.asp, Y = 1 - (j + .5) / hh; let r = this.wall.map(v => v * 255); if (this.solid(X, Y) > 0) { const v = Math.hypot(...this.vel(X, Y)) * this.power; let n = 0; while (n < 5 && v > PLAIN[n + 1][0]) n++; const t = clamp((v - PLAIN[n][0]) / (PLAIN[n + 1][0] - PLAIN[n][0]), 0, 1); r = [1, 2, 3].map(q => PLAIN[n][q] + (PLAIN[n + 1][q] - PLAIN[n][q]) * t); } im.data.set([...r, 255], (j * w + i) * 4); }

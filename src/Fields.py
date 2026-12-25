@@ -83,7 +83,6 @@ err_f_pop = ti.field(dtype=ti.f32, shape=(9,))
 # Initialize_Object.py variables
 cx, cy = 93, 93
 circle_radius = 30
-plaque_type = "eccentric"
 center = int(nx_preBuffer/3)
 plaque_length = 0.44 * nx_preBuffer
 h_max = args.severity * (ny -2) # Change the constant to change plaque severity
@@ -102,8 +101,6 @@ avg_mlups = 0
 log_count = 0
 running = True
 
-# Velocity check (log line only, no longer a stop condition)
-tolerance = 1e-5
 converged = False
 
 # Plateau stop rule on (dp, WSS)

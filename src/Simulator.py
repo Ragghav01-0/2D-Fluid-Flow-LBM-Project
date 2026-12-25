@@ -44,7 +44,7 @@ print(f"The severity is {severity}")
 while True:
     try:
     # EDS loop
-        if error_code[None] != 0:
+        if error_code[None] in (2, 4):      # codes 1 and 3 are warnings (README): they are reported, the run goes on
             print("\n" + Fore.RED + Style.BRIGHT + "="*50)
             print(Fore.RED + Style.BRIGHT + "!! SIMULATION INSTABILITY DETECTED - STOPPING SIMULATION")
             print("\n" + Fore.RED + Style.BRIGHT + "="*50)
@@ -74,15 +74,13 @@ while True:
         # GUI pixel update loop
         if args.gui and step[None] % 5 == 0:
            if not gui.running:  # window closed: stop and save, like Ctrl+C
+               status = "STOPPED"
                break
            updating_pixels()
            gui.set_image(pixels)
            gui.show()
 
         if step[None] > 0 and step[None] % interval == 0:
-            # Convergence_Checker()
-            rel_change = max_diff[None] / (max_vel[None] + 1e-14)
-
             elapsed = timePy.perf_counter() - prev_time
             run_time = timePy.perf_counter() - start
 
@@ -111,6 +109,7 @@ while True:
 
         step[None] += 1
     except KeyboardInterrupt:
+        status = "STOPPED"      # saved once, below
         break
 
 

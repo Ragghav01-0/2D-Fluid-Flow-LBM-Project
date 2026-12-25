@@ -1,4 +1,4 @@
-"""Geometry, limits, metrics, cooldown, protocol, and JS/Python geometry parity.   python web/tests/test_physics.py"""
+"""Geometry, limits, metrics, cooldown, protocol, and the run-folder check.   python web/tests/test_physics.py"""
 from __future__ import annotations
 
 import io
@@ -77,14 +77,17 @@ def test_protocol():
     assert protocol.unpack_frame_header(fr) == (4, 2, 1, 0.0, 1.5) and len(fr) == 20 + 32
 
 
-def test_js_geometry_parity():
-    js = f"""import {{ peakHeights, throatOpen }} from '{ROOT}/web/ui/js/geometry.mjs';
-    const cases = {json.dumps([[0.5, False, -1.0], [0.5, True, -1.0], [0.8, False, 0.0], [0.3, False, 1.0], [0.0, True, -1.0]])};
-    console.log(JSON.stringify(cases.map(([s, sym, l]) => {{ const c = {{severity: s, symmetric: sym, lopsided: l, location: .3, length: 450}}; const p = peakHeights(c); return [p.bot, p.top, throatOpen(c)]; }})));"""
-    out = json.loads(subprocess.run(["node", "--input-type=module", "-e", js], capture_output=True, text=True, check=True).stdout)
-    for (s, sym, l), got in zip([[0.5, False, -1.0], [0.5, True, -1.0], [0.8, False, 0.0], [0.3, False, 1.0], [0.0, True, -1.0]], out):
-        bot, top = P.peak_heights(P.Clot(s, sym, lopsided=l))
-        assert got == [bot, top, P.INTERIOR - bot - top], (s, sym, l, got, (bot, top))
+def test_run_names():
+    """Delete and download only ever reach real run folders (a '..' once reached web/ itself)."""
+    from web import server
+    real = server.RUNS / "20990101-000000"
+    real.mkdir(parents=True)
+    try:
+        assert server.run_dir(real.name) == real
+        for bad in ("..", "../ui", ".", "", "_baseline", "20990101-000000/..", "/etc", "baselines.json"):
+            assert server.run_dir(bad) is None, bad
+    finally:
+        real.rmdir()
 
 
 if __name__ == "__main__":

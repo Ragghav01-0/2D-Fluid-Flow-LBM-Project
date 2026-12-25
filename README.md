@@ -130,7 +130,7 @@ $$
 
 - **Different geometries.** An obstacle is a mask of solid cells, so the flow kernels do not depend on its shape. The terminal solver has a clear channel and an adjustable constriction. The web version adds a cylinder, a step and a wing section.
 - **Automatic stopping.** A run ends when the measured quantities settle, not after a guessed number of steps.
-- **Instability detection.** Every step checks for invalid numbers, negative populations, and speed or density out of range. The solver then stops and reports where the problem started.
+- **Instability detection.** Every step checks for invalid numbers, negative populations, and speed or density out of range. The solver stops on the first two and reports where the problem started. The last two are warnings, and a terminal run with one is never marked as converged.
 - **Traceable runs.** Each run saves its settings, results, full flow field and the Git commit that produced it.
 - **Web interface.** Choose a shape, run the solver on your own computer, and watch the flow develop in the browser.
 
@@ -293,7 +293,7 @@ python examples/cylinder_benchmark.py --re 100 --ny 414 --ux 0.0996 --steps 2000
 <details>
 <summary><b>Error codes and troubleshooting</b></summary>
 
-The terminal solver stops on any of these codes and prints the location.
+The terminal solver stops on codes 2 and 4 and prints the location. Codes 1 and 3 are warnings: the run continues without a message, but it is never marked `CONVERGED`.
 
 | Code | Meaning | What to try |
 |---|---|---|

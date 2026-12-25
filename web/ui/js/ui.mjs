@@ -50,3 +50,11 @@ export function sparkline(canvas, data, color) {
   });
   g.stroke();
 }
+
+/** A row of role="radio" buttons: one tab stop, arrow keys move the choice (the buttons' own clicks do the choosing). */
+export function radios(g) {
+  const kids = () => [...g.children], sync = () => { const k = kids(), on = k.find(b => b.getAttribute('aria-checked') === 'true') || k[0]; k.forEach(b => { b.tabIndex = b === on ? 0 : -1; }); };
+  g.addEventListener('click', sync);
+  g.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!d) return; e.preventDefault(); const k = kids(), n = k[(k.indexOf(document.activeElement) + d + k.length) % k.length]; n.click(); if (g.isConnected) { sync(); n.focus(); } });
+  sync(); return g;
+}

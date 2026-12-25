@@ -29,7 +29,7 @@ export function mount(el, ctx, _n, [id]) {
   const base = sum.effort_ratio, top = Math.max(1, base), row = (l, x, cls) => h('div', { class: `vs-row ${cls}` }, h('span', {}, l), h('div', { class: 'vs-track' }, h('i', { style: `width:${Math.max(2, x / top * 100)}%` })), h('b', { class: 'nums' }, u ? (pa * x / base).toFixed(1) : times(x)));
   el.append(h('div', { class: 'stack sim', style: 'gap:24px' },
     h('div', { class: 'result-head' }, h('h1', {}, nameOf(c)), other ? h('a', { class: 'btn ghost', href: `#/compare/${id}/${other.id}` }, icon('compare'), 'Compare runs') : null),
-    h('div', { class: 'stage-wide' }, win.el, h('div', { class: 'stage-bar' }, h('span', { class: 'stage-phase' }, 'Final flow, from the solver')), h('div', { class: 'legend' }, h('span', {}, 'still'), h('div', { class: 'bar flowbar' }), h('span', {}, '2.2× the open channel'))),
+    h('div', { class: 'stage-wide' }, win.el, h('div', { class: 'stage-bar' }, h('span', { class: 'stage-phase' }, 'Final flow, from the solver')), h('div', { class: 'legend' }, h('span', {}, 'still'), h('div', { class: 'bar flowbar' }), h('span', {}, '2.2× or more'))),
     h('div', { class: `notice ${kind}` }, h('b', {}, title), why),
     h('section', { class: 'result-grid three', style: 'margin-top:0', 'aria-label': 'Results' },
       h('div', { class: 'result-cell' }, u ? unit((sum.speed_up * 1.5 * u.speed).toFixed(1), ' cm/s') : unit(R.speed, ''), h('p', {}, plain ? 'is the fastest fluid, the same as an open channel.' : u ? `is the fastest fluid, ${R.speed} the open channel.` : 'the open channel’s speed, at the fastest point.'), h('span', { class: 'tag' }, guess && settled ? `The Experiment page estimated ${u ? cm(guess) : times(guess)}` : 'approximate')),

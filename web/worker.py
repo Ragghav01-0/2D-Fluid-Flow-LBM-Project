@@ -278,8 +278,8 @@ def main(cfg_path: str) -> int:
             if mode == "converge" and step > F.ramp_steps and step % F.check_interval == 0:
                 dp_now, wss_now = measure(use_peak)
                 history.append((step, dp_now, wss_now))
-                if F.error_code[None] == 0 and has_plateaued(
-                        history, F.plateau_window, F.plateau_tol, F.min_steps):
+                # warnings (codes 1, 3) leave error_code set for good; real failures (2, 4) end the run further down
+                if has_plateaued(history, F.plateau_window, F.plateau_tol, F.min_steps):
                     converged = True
                     break
         win_steps += done

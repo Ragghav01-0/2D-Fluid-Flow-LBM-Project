@@ -1,4 +1,4 @@
-import { h } from '../ui.mjs';
+import { h, clamp } from '../ui.mjs';
 import { icon } from '../icons.mjs';
 import { snapshot } from '../stage.mjs';
 import { results, windowFor } from './summary.mjs';
@@ -18,8 +18,8 @@ function list(el, ctx) {
       const R = results(r.summary);
       const cb = h('input', { class: 'tick', type: 'checkbox', 'aria-label': `Select ${runName(r)} for comparison`, checked: picked.has(r.id), onchange: e => { e.target.checked ? picked.add(r.id) : picked.delete(r.id); if (picked.size > 2) { picked.delete([...picked][0]); draw(); } sync(); } });
       return h('div', { class: 'hist-row' }, cb, h('a', { href: `#/summary/${r.id}` }, img),
-        h('a', { href: `#/summary/${r.id}`, style: 'color:inherit;display:block' }, h('div', { class: 'name' }, runName(r)), h('div', { class: 'when' }, `${when(r.id)} · ${R.speed} the speed${R.pressure ? ` and ${R.pressure} the pressure` : ''} of an open channel${R.pressure ? '' : ', still settling'}${r.summary.avg_mlups ? ` · ${Math.round(r.summary.avg_mlups)} MLUPS` : ''}`)),
-        h('div', { class: 'acts' }, h('a', { class: 'btn ghost sm', href: `#/summary/${r.id}` }, 'Open'), h('button', { class: 'btn ghost sm', style: 'color:var(--danger)', onclick: () => { picked.delete(r.id); A.deleteRun(r.id); } }, 'Delete')));
+        h('a', { href: `#/summary/${r.id}`, style: 'color:inherit;display:block' }, h('div', { class: 'name' }, runName(r)), h('div', { class: 'when' }, `${when(r.id)} · ${R.speed} the speed${R.pressure ? ` and ${R.pressure} the pressure` : ''} of an open channel${R.pressure ? '' : ', still settling'} · Reynolds number ${Math.round(r.summary.reynolds)}${r.summary.avg_mlups ? ` · ${Math.round(r.summary.avg_mlups)} MLUPS` : ''}`)),
+        h('div', { class: 'acts' }, h('a', { class: 'btn ghost sm', href: `#/summary/${r.id}` }, 'Open'), h('button', { class: 'btn ghost sm', style: 'color:var(--danger)', onclick: () => { if (!confirm(`Delete ${runName(r)}? This cannot be undone.`)) return; picked.delete(r.id); A.deleteRun(r.id); } }, 'Delete')));
     })));
   };
   cmpBtn.onclick = () => ctx.go(`#/compare/${[...picked].join('/')}`);
@@ -36,15 +36,20 @@ function compare(el, ctx, ids) {
   const [a, b] = runs, R = runs.map(r => results(r.summary));
   const mk = (r, side) => { const s = windowFor(r, runName(r)); s.el.append(h('div', { class: `corner${side === 'b' ? ' r' : ''}` }, h('span', { class: 'tagpill' }, `${side.toUpperCase()} · ${runName(r)}`))); return s; };
   const sa = mk(a, 'a'), sb = mk(b, 'b');
-  const wrap = h('div', { class: 'cmp-wrap', style: '--cut: 50%' }, sa.el, sb.el, h('div', { class: 'cmp-handle' }, h('span', { class: 'grip' }, icon('compare', 18))));
-  const range = h('input', { type: 'range', min: 0, max: 100, value: 50, 'aria-label': 'Slide to reveal run B over run A' });
-  const paint = () => { range.style.setProperty('--p', `${range.value}%`); wrap.style.setProperty('--cut', `${range.value}%`); };
-  range.oninput = paint; paint();
-  const rows = [['Shape', i => runName(runs[i])], ['Closed at the tightest point', i => `${Math.round(runs[i].summary.severity * 100)}%`], ['Fastest fluid, against an open channel', i => R[i].speed], ['Pressure, against an open channel', i => R[i].pressure || 'still settling'], ['Solver speed', i => (runs[i].summary.avg_mlups ? `${Math.round(runs[i].summary.avg_mlups)} MLUPS` : '—')], ['Reynolds number', i => Math.round(runs[i].summary.reynolds)], ['Steps run', i => runs[i].summary.steps.toLocaleString()]];
+  const wrap = h('div', { class: 'cmp-wrap drag', style: '--cut: 50%' }, sa.el, sb.el, h('div', { class: 'cmp-handle' }, h('span', { class: 'grip' }, icon('compare', 18))));
+  const range = h('input', { type: 'range', min: 0, max: 100, value: 50, 'aria-label': 'Slide to reveal run B over run A' }), [ta, tb] = [sa, sb].map(s => s.el.querySelector('.tagpill'));
+  // a label hides while the line passes over it, so neither is cut in half
+  const paint = () => { range.style.setProperty('--p', `${range.value}%`); wrap.style.setProperty('--cut', `${range.value}%`); const r = wrap.getBoundingClientRect(), x = r.left + r.width * range.value / 100;
+    ta.classList.toggle('gone', x < ta.getBoundingClientRect().right + 12); tb.classList.toggle('gone', x > tb.getBoundingClientRect().left - 12); };
+  // the line can also be dragged on the picture itself
+  const to = e => { const r = wrap.getBoundingClientRect(); range.value = clamp((e.clientX - r.left) / r.width * 100, 0, 100); paint(); };
+  wrap.onpointerdown = e => { wrap.setPointerCapture(e.pointerId); to(e); }; wrap.onpointermove = e => wrap.hasPointerCapture(e.pointerId) && to(e);
+  range.oninput = paint; requestAnimationFrame(paint); const same = sa.view && sb.view;
+  const rows = [['Shape', i => runName(runs[i])], ['Closed at the tightest point', i => `${Math.round(runs[i].settings.clot.severity * 100)}%`], ['Fastest fluid, against an open channel', i => R[i].speed], ['Pressure, against an open channel', i => R[i].pressure || 'still settling'], ['Solver speed', i => (runs[i].summary.avg_mlups ? `${Math.round(runs[i].summary.avg_mlups)} MLUPS` : '—')], ['Reynolds number', i => Math.round(runs[i].summary.reynolds)], ['Steps run', i => runs[i].summary.steps.toLocaleString()]];
   el.append(h('div', { class: 'stack sim', style: 'gap:20px' },
     h('div', { class: 'row between' }, h('h1', {}, 'Compare'), h('a', { class: 'btn', href: '#/history' }, icon('back'), 'History')),
-    h('p', { class: 'lede', style: 'max-width:52ch' }, 'Both runs share one size and one colour scale. Drag the handle to reveal run B over run A.'),
-    wrap, range,
+    h('p', { class: 'lede', style: 'max-width:52ch' }, same ? 'Both runs share one size and one colour scale. Drag the line to reveal run B over run A.' : 'Drag the line to reveal run B over run A. One of these runs comes from an older version of the site, so it is drawn the older way, with its own colours.'),
+    wrap, range, same ? h('div', { class: 'legend' }, h('span', {}, 'still'), h('div', { class: 'bar flowbar' }), h('span', {}, '2.2× or more')) : null,
     h('dl', { class: 'summary cmp-table' }, h('dt', {}), h('dd', { style: 'font-weight:600' }, 'A'), h('dd', { style: 'font-weight:600' }, 'B'),
       ...rows.flatMap(([n, f]) => [h('dt', {}, n), h('dd', {}, f(0)), h('dd', {}, f(1))])),
     h('p', { class: 'small muted' }, 'A simplified 2D model: read the trends, not the exact numbers.')));

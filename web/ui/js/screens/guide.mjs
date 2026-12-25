@@ -22,7 +22,7 @@ const LESSONS = [
   ['Estimate or simulation?', 'Two ways to get an answer here.', [
     ['The Experiment page', 'It answers at once by blending flows that were worked out beforehand. For now those come from a small test calculation, so treat the numbers as approximate.'],
     ['The simulator', 'It works the flow out from scratch on your own computer. It takes longer, and its answer is the better one once the flow has settled.']]],
-  ['How we know it is right', 'Checking the simulator against exact answers.', [
+  ['How we know it is right', 'The simulator, checked against exact answers. The instant estimates are not checked this way.', [
     ['Exact flow', 'In a straight channel, the exact speed profile is a parabola (Poiseuille flow). The simulator matched it to within 0.03% on four grid sizes.'],
     ['Viscosity and mass', 'Pressure drop scaled with viscosity to within 1%, and the flow in matched the flow out to within 0.03%.'],
     ['Grid checks', 'Repeating runs on coarser and finer grids changed the pressure drop by less than 0.25%.']]],
@@ -47,17 +47,21 @@ const LESSONS = [
 const FEATURE = 'How we know it is right';
 const CHECKS = [['0.03%', 'from the exact straight-channel flow'], ['1%', 'pressure drop scaling with viscosity'], ['0.25%', 'change on coarser and finer grids']];
 
-export function mount(el, ctx) {
+export function mount(el, ctx, _n, [which]) {
   const open = (title, steps) => {
     const dlg = h('dialog', { class: 'modal', 'aria-label': title },
       h('div', { class: 'dialog-head' }, h('h2', {}, title), h('button', { class: 'btn icon', 'aria-label': 'Close', onclick: () => dlg.close() }, icon('close', 18))),
       h('div', { class: 'dialog-body' }, steps.map(([t, p, extra]) => h('div', { class: 'stepcard' }, h('b', {}, t), p, extra === 'swatch' ? h('div', { class: 'swatch-demo', style: 'margin-top:12px' }) : null))));
-    dlg.addEventListener('close', () => dlg.remove()); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+    dlg.addEventListener('close', () => { dlg.remove(); if (location.hash !== '#/guide') history.replaceState(null, '', '#/guide'); }); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
     document.body.append(dlg); dlg.showModal();
   };
+  // each card is a real heading plus one button; the button's hit area covers the whole card
+  const more = (t, steps) => h('button', { class: 'more', 'aria-label': `Read the lesson: ${t}`, onclick: () => open(t, steps) }, 'Read the lesson');
   el.append(h('div', { class: 'stack', style: 'gap:24px' }, h('h1', {}, 'Guide'), h('p', { class: 'lede', style: 'max-width:44ch' }, 'Short lessons on how fluids move. Pick one.'),
     h('div', { class: 'lessons' }, [LESSONS.find(l => l[0] === FEATURE), ...LESSONS.filter(l => l[0] !== FEATURE)].map(([t, p, steps]) => t === FEATURE
-      ? h('button', { class: 'lesson feature', onclick: () => open(t, steps) }, h('div', { class: 'lesson-copy' }, h('h3', {}, t), h('p', {}, p), h('span', { class: 'more' }, 'Read the lesson')),
+      ? h('article', { class: 'lesson feature' }, h('div', { class: 'lesson-copy' }, h('h2', {}, t), h('p', {}, p), more(t, steps)),
           h('dl', { class: 'checks' }, ...CHECKS.flatMap(([n, w]) => [h('dt', { class: 'nums' }, n), h('dd', {}, w)])))
-      : h('button', { class: 'lesson', onclick: () => open(t, steps) }, h('h3', {}, t), h('p', {}, p), h('span', { class: 'more' }, 'Read the lesson'))))));
+      : h('article', { class: 'lesson' }, h('h2', {}, t), h('p', {}, p), more(t, steps))))));
+  const deep = LESSONS[+which];      // #/guide/3 opens that lesson straight away
+  if (deep) open(deep[0], deep[2]);
 }
