@@ -211,6 +211,8 @@ venvActivate.sh
 
 # Claude Code project instructions
 CLAUDE.md
+.claude/
+.agents/
 
 # Activation splash animation
 venvAnimation.sh

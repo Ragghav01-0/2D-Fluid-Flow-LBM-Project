@@ -174,8 +174,7 @@ def clear_vessel_dp(tau: float, ux: float, x_in: int, x_out: int) -> float:
 
 
 #: Measured clear-vessel pressure drop (severity 0, 600k steps) for the engine's default settings, with the Zou-He
-#: outlet. The straight-channel formula agrees to ~1%; the measured baseline is still used (other settings get their own
-#: baseline run, see server.baseline_for).
+#: outlet. The straight-channel formula agrees to ~1%; other settings use the formula.
 DEFAULT_BASELINE_DP = 0.0008091529210408528
 PEAK_OVER_MEAN_CLEAR = 1.0     # the engine's inlet speed is the centreline speed, so a clear vessel peaks at the inlet speed
 
@@ -205,10 +204,8 @@ def compute_metrics(u: np.ndarray, rho: np.ndarray, mask: np.ndarray, tau: float
     dp = dp_between(rho, mask)
     peak = float(speed.max())
     px = int(np.unravel_index(speed.argmax(), speed.shape)[0])
-    if baseline_dp:
-        effort, basis = dp / baseline_dp, "measured"
-    else:
-        effort, basis = dp / clear_vessel_dp(tau, ux, 5, NX - 6), "formula"
+    basis = "measured" if baseline_dp else "formula"
+    baseline_dp = baseline_dp or clear_vessel_dp(tau, ux, 5, NX - 6)
     return {
         "severity": actual_severity(mask),
         "open_rows_at_throat": throat_open_rows(mask),
@@ -218,8 +215,8 @@ def compute_metrics(u: np.ndarray, rho: np.ndarray, mask: np.ndarray, tau: float
         "speed_over_inlet": peak / ux,
         "dp": dp,
         "dp_baseline": baseline_dp,
-        "effort_ratio": effort,
-        "effort_basis": basis,                              # "formula" = rough estimate, UI labels it
+        "effort_ratio": dp / baseline_dp,
+        "effort_basis": basis,                              # where dp_baseline came from
         "reynolds": reynolds(tau, ux),
     }
 

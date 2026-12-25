@@ -5,7 +5,7 @@ here wraps it. Plan and decisions: `../web_ui_plan.txt`.
 
 ```bash
 python3 -m web              # serves http://127.0.0.1:8765 and opens the browser
-python3 -m web --gui        # the engine's own ti.GUI window instead (src/Simulator.py)
+python3 -m web --gui        # the engine's own ti.GUI window instead (src/Simulator.py --gui)
 python3 -m web --port 9000 --no-browser
 ```
 
@@ -34,8 +34,8 @@ The same files are the hosted site. There, or with `?demo`, nothing can be run: 
 * **Settings changes start a fresh run** (compile-time globals). Only pause/resume, steps per frame and turbo are live.
 * **Safe ranges** come from measurement (`tests/sweep_safe_range.py`): the failures follow the speed at the narrowest point
   (inlet speed ÷ open fraction): stable at 0.25, failed at 0.30. `physics.THROAT_SPEED_MAX = 0.22` keeps a margin.
-* **Pressure comparison** uses a *measured* clear-vessel baseline (stored for the default settings). The straight-channel
-  formula is ~1.9× too low on this grid, so other settings use it, labelled "rough estimate", until a clear-channel run has been measured. Starting a new run cancels that measurement.
+* **Pressure comparison** uses a *measured* clear-vessel baseline for the default settings and the straight-channel
+  formula (`physics.clear_vessel_dp`) for all others; the two agree to ~1% at the defaults.
 * **Warnings only** while running; after a run, a cooldown (half the run time, 30 s–5 min, then until the machine is cool).
 
 ## Tests

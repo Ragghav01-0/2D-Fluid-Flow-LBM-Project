@@ -1,6 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
-from common import FIGS, sweep_runs, load_fields
+from common import *
 
 s, hx, meas, exp = [], [], [], []
 
@@ -22,8 +22,19 @@ print(f"{'s':>6} {'h':>4} {'measured':>9} {'expected':>9} {'diff%':>7}")
 for row in zip(s, hx, meas, exp, diff):
     print(f"{row[0]:6.4f} {row[1]:4d} {row[2]:9.5f} {row[3]:9.5f} {row[4]:+7.2f}")
 
-fig, ax = plt.subplots(figsize=(6, 4))
-ax.plot(1 / (1 - s), meas, "o", label="measured")
-ax.plot(1 / (1 - s), exp, "-", label="mass conservation")
-ax.set_xlabel("1/(1-s)"); ax.set_ylabel("throat mean speed"); ax.legend()
-fig.tight_layout(); fig.savefig(FIGS / "throat_speed.png", dpi=150)
+def pct_axis(ax, ticks=(0, 0.25, 0.5, 0.75)):
+    ax.set_xticks(ticks); ax.set_xticklabels([f"{t*100:.0f}" for t in ticks])
+
+# ---------------------------------------------------------------- figure (7.5 in wide)
+poster_style()
+u_in = 2 / 3 * 0.05                                   # average inlet speed
+fig, ax = plt.subplots(figsize=(7.5, 7.6), layout="constrained")
+ss = np.linspace(0, s.max(), 200)
+ax.plot(ss, 1 / (1 - ss), "-", c=THEORY, label="Prediction: 1/(1 − s)", zorder=3)
+ax.plot(s, meas / u_in, label="Simulation", **DOT)
+pct_axis(ax); ax.set_xlim(-0.03, 0.78); ax.set_ylim(0.8, 4.4)
+ax.set_xlabel("Channel blocked (%)")
+ax.set_ylabel("Speed at narrowest point\n(× inlet speed)")
+ax.set_title("Speed through the gap")
+ax.legend(loc="upper left")
+fig.savefig(FIGS / "throat_speed.png")

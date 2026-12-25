@@ -335,7 +335,7 @@ def main(cfg_path: str) -> int:
     # --- save outputs and report
     u_np = F.u.to_numpy()[:nx]
     rho_np = F.rho.to_numpy()[:nx]
-    baseline = cfg.get("baseline_dp") or physics.default_baseline_for(tau, ux)
+    baseline = physics.default_baseline_for(tau, ux)
     metrics = physics.compute_metrics(u_np, rho_np, mask_np, tau, ux, baseline)
     run_dir = Path(cfg["run_dir"])
     run_dir.mkdir(parents=True, exist_ok=True)

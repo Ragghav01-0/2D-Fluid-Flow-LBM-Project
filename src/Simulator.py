@@ -28,7 +28,8 @@ initial_fluid()
 
 # initialize CLI header
 CLI_header()
-gui = ti.GUI("LBM Simulation", res=(nx, ny))
+if args.gui:
+    gui = ti.GUI("LBM Simulation", res=(nx, ny))
 
 sysreport = False
 
@@ -71,7 +72,9 @@ while True:
         macro_update()
 
         # GUI pixel update loop
-        if step[None] % 5 == 0:
+        if args.gui and step[None] % 5 == 0:
+           if not gui.running:  # window closed: stop and save, like Ctrl+C
+               break
            updating_pixels()
            gui.set_image(pixels)
            gui.show()
@@ -108,8 +111,6 @@ while True:
 
         step[None] += 1
     except KeyboardInterrupt:
-        total_run_time = timePy.perf_counter() - start
-        save_record(status, history, use_peak, severity, total_run_time)
         break
 
 

@@ -212,6 +212,12 @@ hold_animation() {
 echo "Creating new virtual environment"
 echo
 
+# The pinned packages need Python 3.11 or 3.12 (same rule as install.bat)
+PYTHON=""
+for p in python3.12 python3.11 python3 python; do
+  "$p" -c 'import sys; sys.exit(not (3, 11) <= sys.version_info[:2] <= (3, 12))' &> /dev/null && PYTHON=$p && break
+done
+
 if command -v conda &> /dev/null; then
   echo "Conda exists in your system: $(conda --version)"
   run_step "Creating conda environment and installing dependencies" \
@@ -221,9 +227,9 @@ if command -v conda &> /dev/null; then
   echo "Virtual environment successfully created and required dependencies installed."
   echo "Activate it by typing: conda activate .venv_lbm"
 
-elif command -v python &> /dev/null; then
-  echo "Python exists in your system: $(python --version)"
-  run_step "Creating virtual environment" python -m venv .venv_lbm
+elif [ -n "$PYTHON" ]; then
+  echo "Python exists in your system: $("$PYTHON" --version)"
+  run_step "Creating virtual environment" "$PYTHON" -m venv .venv_lbm
   run_step "Upgrading pip" .venv_lbm/bin/python -m pip install --upgrade pip
   run_step "Installing dependencies from requirements.txt" \
     .venv_lbm/bin/python -m pip install -r requirements.txt
@@ -232,7 +238,7 @@ elif command -v python &> /dev/null; then
   echo "Environment created. Activate it with: source .venv_lbm/bin/activate"
 
 else
-  echo "Neither Python nor Conda exists in your system"
+  echo "Conda was not found, and neither was Python 3.11 or 3.12. Install one of them and run this again."
   exit 1
 
 fi

@@ -1,7 +1,7 @@
 """Local server: serves web/ui and relays one solver run to the browser over a WebSocket.
 
     python -m web            # opens the browser
-    python -m web --gui      # the engine's own ti.GUI window instead (src/Simulator.py, unchanged)
+    python -m web --gui      # the engine's own ti.GUI window instead (src/Simulator.py --gui)
 
 One port, 127.0.0.1 only. One run at a time; each run is a fresh worker process (web/worker.py).
 """
@@ -20,7 +20,6 @@ import webbrowser
 import zipfile
 from pathlib import Path
 
-import numpy as np
 import psutil
 from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
@@ -34,8 +33,7 @@ STATIC = Path(__file__).resolve().parent / "ui"
 SPLASH = Path(__file__).resolve().parent / "splash.sh"
 RUNS = Path(__file__).resolve().parent / "runs"
 KEEP_RUNS = 7
-BASELINES = RUNS / "baselines.json"       # measured clear-vessel pressure drops, keyed by tau and inlet speed
-BUSY = ("preparing", "running", "paused", "measuring")
+BUSY = ("preparing", "running", "paused")
 DOWNLOADABLE = ("summary.json", "settings.json", "profile_ux.csv", "fields.npz", "final_frame.bin")
 SYSTEM_EVERY = 2.0
 
@@ -66,7 +64,6 @@ class Run:
         self.state = "preparing"
         self.t0 = time.time()
         self.step = 0
-        self.cancelled = False                   # a new run cut this one's clear-channel measurement short
 
 
 class App:
@@ -78,69 +75,6 @@ class App:
         self.health = system.read()
         self.last_summary: dict | None = None
         RUNS.mkdir(exist_ok=True)
-
-    # ---------------------------------------------------------------- clear-vessel baselines
-    def known_baseline(self, tau: float, ux: float) -> float | None:
-        d = physics.default_baseline_for(tau, ux)
-        if d:
-            return d
-        try:
-            return json.loads(BASELINES.read_text()).get(physics.baseline_key(tau, ux))
-        except (OSError, ValueError):
-            return None
-
-    def save_baseline(self, tau: float, ux: float, dp: float) -> None:
-        try:
-            cur = json.loads(BASELINES.read_text())
-        except (OSError, ValueError):
-            cur = {}
-        cur[physics.baseline_key(tau, ux)] = dp
-        BASELINES.write_text(json.dumps(cur, indent=1))
-
-    async def measure_baseline(self, run: Run, elapsed: float) -> None:
-        """A clear-vessel run for this tau and speed, then re-score the finished run against it."""
-        tau, ux = run.settings["tau_s"], run.settings["ux_target"]
-        run.state = "measuring"
-        self.tell(self.state_msg())
-        tmp = RUNS / "_baseline"
-        shutil.rmtree(tmp, ignore_errors=True)
-        tmp.mkdir(parents=True)
-        cfg = {"tau_s": tau, "ux_target": ux, "clot": {"severity": 0.0}, "stop": {"mode": "converge", "cap": 200_000},
-               "stream": False, "run_dir": str(tmp)}
-        (tmp / "config.json").write_text(json.dumps(cfg))
-        proc = await asyncio.create_subprocess_exec(sys.executable, str(Path(__file__).with_name("worker.py")),
-                                                    str(tmp / "config.json"), stdin=asyncio.subprocess.PIPE,
-                                                    stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
-        run.proc = proc
-        dp = None
-        try:
-            while True:
-                head = await proc.stdout.readexactly(protocol._HEAD.size)
-                kind, n = protocol._HEAD.unpack(head)
-                payload = await proc.stdout.readexactly(n) if n else b""
-                if kind == protocol.KIND_JSON:
-                    m = json.loads(payload)
-                    if m.get("type") == "finished":
-                        dp = m["summary"]["dp"]
-        except (asyncio.IncompleteReadError, ConnectionResetError):
-            pass
-        await proc.wait()
-        if run.cancelled:
-            return
-        shutil.rmtree(tmp, ignore_errors=True)
-        if dp and dp > 0:
-            self.save_baseline(tau, ux, dp)
-            f = np.load(run.dir / "fields.npz")
-            sj = run.dir / "summary.json"
-            summary = json.loads(sj.read_text())
-            summary.update(physics.compute_metrics(f["u"], f["rho"], f["mask"], tau, ux, dp))
-            sj.write_text(json.dumps(summary, indent=2))
-            self.last_summary = summary
-            self.tell({"type": "summary_update", "run_id": run.id, "summary": summary, "history": self.history()})
-        run.state = "finished"
-        self.cooldown.start(elapsed + 60)              # the extra run heated the machine too
-        self.tell(self.state_msg())
-        self.tell({"type": "system", "system": self.health.asdict(), "cooldown": self.cooldown.update(self.health)})
 
     # ---------------------------------------------------------------- history
     def history(self) -> list[dict]:
@@ -224,8 +158,7 @@ class App:
         return (None if problems else s), problems
 
     async def start_run(self, raw: dict) -> None:
-        measuring = self.run if self.run and self.run.state == "measuring" else None
-        if self.run and self.run.state in BUSY and not measuring:
+        if self.run and self.run.state in BUSY:
             return self.tell({"type": "rejected", "reason": "busy", "message": "A run is already going."})
         cd = self.cooldown.update(self.health)
         if cd["active"]:
@@ -235,11 +168,6 @@ class App:
         if problems:
             return self.tell({"type": "rejected", "reason": "invalid", "problems": problems,
                               "message": "Some settings are outside the allowed range."})
-        if measuring and not measuring.cancelled:         # the visitor's run matters more than the background measurement
-            measuring.cancelled = True
-            if measuring.proc and measuring.proc.returncode is None:
-                measuring.proc.terminate()
-                await measuring.proc.wait()
         base = time.strftime("%Y%m%d-%H%M%S")
         run_id, n = base, 1
         while (RUNS / run_id).exists():                  # two runs in the same second, or a leftover folder: never collide
@@ -248,8 +176,7 @@ class App:
         run_dir = RUNS / run_id
         run_dir.mkdir(parents=True)
         (run_dir / "settings.json").write_text(json.dumps(settings, indent=2))
-        cfg = {**settings, "run_dir": str(run_dir), "stream": True, "fps": 30,
-               "baseline_dp": self.known_baseline(settings["tau_s"], settings["ux_target"])}
+        cfg = {**settings, "run_dir": str(run_dir), "stream": True, "fps": 30}
         cfgp = run_dir / "config.json"
         cfgp.write_text(json.dumps(cfg))
         self.run = Run(run_id, settings, run_dir)
@@ -307,10 +234,6 @@ class App:
             self.cooldown.start(elapsed)
             self.tell({"type": "finished", "run_id": run.id, "summary": finished["summary"], "settings": run.settings,
                        "history": self.history(), "cooldown": self.cooldown.update(self.health)})
-            if finished["summary"].get("effort_basis") != "measured" and finished["summary"].get("reason") != "stopped":
-                self.tell(self.state_msg())
-                await self.measure_baseline(run, elapsed)
-                return
         else:
             run.state = "failed"
             tail = (run.dir / "worker.log").read_text(errors="replace")[-1500:] if (run.dir / "worker.log").exists() else ""
@@ -355,8 +278,9 @@ class App:
                 elif t == "command":
                     self.command(msg)
                 elif t == "delete_run":
-                    d = RUNS / str(msg.get("id", ""))
-                    if d.parent == RUNS and d.is_dir() and not (self.run and d == self.run.dir):
+                    # match against real entries, so an id like ".." can never point outside runs/
+                    d = next((p for p in RUNS.iterdir() if p.name == msg.get("id")), None)
+                    if d and d.is_dir() and not (self.run and d == self.run.dir):
                         shutil.rmtree(d, ignore_errors=True)
                         self.tell({"type": "history", "history": self.history()})
         except ConnectionClosed:
@@ -421,8 +345,10 @@ class App:
 
 async def amain(port: int, open_browser: bool, static: Path = STATIC) -> None:
     app = App(static)
+    # only our own page may connect, not other websites open in the browser (None = clients that are not browsers)
+    origins = [f"http://127.0.0.1:{port}", f"http://localhost:{port}", None]
     async with serve(app.ws_handler, "127.0.0.1", port, process_request=app.http, max_size=2**20,
-                     compression=None) as server:
+                     compression=None, origins=origins) as server:
         asyncio.ensure_future(app.monitor())
         url = f"http://127.0.0.1:{port}/"
         print(f"LBM web UI running at {url}   (Ctrl+C to quit)", flush=True)
@@ -440,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--gui", action="store_true", help="run the engine's own ti.GUI window instead of the web UI")
     a = ap.parse_args(argv)
     if a.gui:
-        return subprocess.call([sys.executable, "Simulator.py"], cwd=ROOT / "src")
+        return subprocess.call([sys.executable, "Simulator.py", "--gui"], cwd=ROOT / "src")
     if not a.no_anim and sys.stdout.isatty() and SPLASH.is_file():
         try:
             subprocess.call(["bash", str(SPLASH)])

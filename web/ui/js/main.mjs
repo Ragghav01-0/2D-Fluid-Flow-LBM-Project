@@ -72,7 +72,7 @@ function popSettings() {
   return h('div', { class: 'pop glass', role: 'dialog', 'aria-label': 'Settings' }, h('div', {}, h('h4', {}, 'Appearance'), seg), h('div', {}, h('h4', {}, 'Accent colour'), sw));
 }
 function paintNav() {
-  const sys = S.system, lvl = A.mode === 'demo' ? 'warn' : (sys?.level || 'ok'), run = ['preparing', 'running', 'paused', 'measuring'].includes(S.state.state);
+  const sys = S.system, lvl = A.mode === 'demo' ? 'warn' : (sys?.level || 'ok'), run = ['preparing', 'running', 'paused'].includes(S.state.state);
   const link = (hash, label, ids) => h('a', { href: hash, 'aria-current': ids.includes(current) ? 'page' : null }, label);
   const open = (build, btn) => () => { if (openPop) { closePop(); return; } openPop = build(); btn.parentElement.append(openPop); };
   const chip = h('button', { class: 'chip', 'data-pop': '', 'aria-haspopup': 'dialog', title: 'This computer' }, h('span', { class: `dot ${lvl}` }), icon('chip', 16), h('span', {}, A.mode === 'demo' ? 'Demo' : (S.hello?.arch || 'CPU')));
@@ -83,7 +83,7 @@ function paintNav() {
   topbar.replaceChildren(
     h('a', { class: 'brand', href: '#/home' }, mark(), h('span', {}, 'ENSKOG')),
     h('nav', { class: 'nav-links', 'aria-label': 'Main' }, link('#/experiment', 'Experiment', ['experiment', 'run']), S.history.length ? link('#/history', 'History', ['history', 'compare', 'summary']) : null, link('#/guide', 'Guide', ['guide'])),
-    h('div', { class: 'topbar-actions' }, run && current !== 'run' ? h('a', { class: 'run-pill', href: '#/run' }, h('i'), S.state.state === 'measuring' ? 'Measuring…' : 'Running') : null, chip, gear));
+    h('div', { class: 'topbar-actions' }, run && current !== 'run' ? h('a', { class: 'run-pill', href: '#/run' }, h('i'), 'Running') : null, chip, gear));
   tabbar.replaceChildren(
     h('a', { href: '#/home', 'aria-current': current === 'home' ? 'page' : null }, icon('waves'), 'Home'),
     h('a', { href: '#/experiment', 'aria-current': ['experiment', 'run'].includes(current) ? 'page' : null }, icon('sliders'), 'Experiment'),
@@ -105,7 +105,6 @@ A.on('telemetry', m => { S.tel = m; S.series.dp.push(m.dp); S.series.res.push(Ma
 A.on('frame', f => { S.frame = f; A.emit('ui:frame', f); });
 A.on('warning', m => { S.warnings.push(m); A.emit('ui:warning', m); });
 A.on('finished', m => { S.history = m.history; S.finished = m; setCooldown(m.cooldown); keepUnits(m.run_id, m.settings, m.history); ctx.go(`#/summary/${m.run_id}`); });
-A.on('summary_update', m => { S.history = m.history; if (S.finished && S.finished.run_id === m.run_id) S.finished.summary = m.summary; if (location.hash.includes(m.run_id) && current === 'summary') route(); });
 A.on('failed', m => { S.failure = m; A.emit('ui:failed', m); if (current !== 'run') ctx.go('#/run'); });
 A.on('rejected', m => { A.emit('ui:rejected', m); if (m.cooldown) setCooldown(m.cooldown); });
 A.on('connection', () => paintNav());

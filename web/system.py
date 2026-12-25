@@ -15,7 +15,6 @@ from dataclasses import dataclass
 import psutil
 
 MEM_WARN, MEM_CRIT = 0.85, 0.95
-CPU_COOL = 35.0                 # percent: the machine counts as "idle enough" below this
 TEMP_WARN, TEMP_CRIT = 85.0, 95.0
 
 
@@ -86,7 +85,8 @@ def cooldown_minimum(run_seconds: float) -> float:
 
 
 def is_cool(h: Health) -> bool:
-    return (h.throttle in (None, 0.0)) and h.cpu < CPU_COOL and h.level != "critical"
+    # CPU load is left out on purpose: other programs can keep it high forever, and it is not heat
+    return (h.throttle in (None, 0.0)) and h.level != "critical"
 
 
 class Cooldown:

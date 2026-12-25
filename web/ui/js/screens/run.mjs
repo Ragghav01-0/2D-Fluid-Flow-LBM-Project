@@ -6,7 +6,7 @@ import { current, toView, nameOf, unitsFor, rememberUnits } from './experiment.m
 // Run the simulator: the settings from Experiment, solved by the real solver on this computer and drawn live.
 const REPO = 'https://github.com/Ragghav01-0/2D-Fluid-Flow-LBM-Project';
 const NODES = 1084 * 256, RATE = 700;                         // grid size; steps a second before this computer has been timed
-const BUSY = ['preparing', 'running', 'paused', 'measuring'], ACTIVE = BUSY.slice(0, 3);
+const ACTIVE = ['preparing', 'running', 'paused'];
 const LENGTHS = [['quick', 'Quick', 'Good for watching. The numbers will still be well off.'], ['medium', 'Medium', 'The speed gets close. The pressure can still be well off.'], ['long', 'Long', 'Close to settled, so the numbers are close too.'],
   ['converge', 'Until it settles', 'Stops by itself once the flow stops changing. The best answer.'], ['manual', 'Until I stop it', 'Good for watching.']];
 const PHASES = [[0, 'Starting up', 'The fluid starts from rest. Early numbers do not mean much yet.'], [.15, 'Pressure builds', 'The push travels down the channel and the flow picks up speed.'],
@@ -30,14 +30,14 @@ export function mount(el, ctx) {
     const btn = h('button', { class: 'btn primary lg block' }), note = h('p', { class: 'small muted', style: 'text-align:center' }), info = h('div', { style: 'display:grid;gap:10px' });
     const rows = list([['In the channel', c.name], ['Fluid', `${c.units.speed.toFixed(1)} cm/s, ${c.units.visc.toFixed(1)} mPa·s, ${Math.round(c.units.dens)} kg/m³`], ['Reynolds number', String(Math.round(c.re))]]);
     const head = [h('h1', { class: 'panel-title', style: 'margin:0' }, 'Run the simulator'), h('div', {}, h('div', { class: 'row between', style: 'margin-bottom:8px' }, h('div', { class: 'field-label', style: 'margin:0' }, 'Your settings'), h('a', { href: '#/experiment' }, 'Change')), rows)];
-    if (A.mode === 'demo') { tick = () => {}; return panel.replaceChildren(...head, h('div', { class: 'notice' }, h('b', {}, 'The solver runs on a computer, not on this website. '), 'You need a Mac, Windows or Linux computer with Python 3.12 or older. On a Chromebook, use the Experiment page instead.'),
+    if (A.mode === 'demo') { tick = () => {}; return panel.replaceChildren(...head, h('div', { class: 'notice' }, h('b', {}, 'The solver runs on a computer, not on this website. '), 'You need a Mac, Windows or Linux computer with Python 3.11 or 3.12. On a Chromebook, use the Experiment page instead.'),
       h('ol', { class: 'steps-list' }, h('li', {}, 'Download the project from GitHub.'), h('li', {}, 'Open a terminal in its folder and type ', h('code', {}, './install.sh'), ' once.'), h('li', {}, 'Type ', h('code', {}, './run.sh web'), '. This site opens with the simulator switched on. On Windows, use ', h('code', {}, 'install.bat'), ' and ', h('code', {}, 'run.bat web'), '.')),
       h('a', { class: 'btn primary lg block', href: REPO, target: '_blank', rel: 'noopener' }, 'Get it on GitHub')); }
     const pick = h('div', { class: 'group choice-list', role: 'radiogroup', 'aria-label': 'Run length' }, LENGTHS.map(([id, n, b]) => h('button', { class: 'choice', role: 'radio', 'aria-checked': String(id === length), onclick: () => { length = id; [...pick.children].forEach((x, i) => x.setAttribute('aria-checked', String(LENGTHS[i][0] === id))); } },
       h('span', {}, n, h('small', {}, b)), h('span', { class: 't' }, id === 'converge' ? '5 to 10 min' : id === 'manual' ? 'no limit' : time(id)))));
-    tick = () => { const cool = S.cooldown.active, measuring = S.state.state === 'measuring', lost = A.mode !== 'live'; btn.disabled = cool || lost || !!c.problem;
+    tick = () => { const cool = S.cooldown.active, lost = A.mode !== 'live'; btn.disabled = cool || lost || !!c.problem;
       btn.replaceChildren(...(lost ? ['Solver not connected'] : cool ? [`Resting… ${fmtClock(ctx.remainingCooldown())}`] : [icon('play'), 'Run']));
-      note.textContent = lost ? 'It has closed. Start it again, then reload this page.' : cool ? S.cooldown.reason || 'Runs are spaced out so your computer can cool down.' : measuring ? 'The solver is still measuring a clear channel for your last result. Starting a new run stops that.' : 'It runs on this computer and uses all of its power for a while.'; };
+      note.textContent = lost ? 'It has closed. Start it again, then reload this page.' : cool ? S.cooldown.reason || 'Runs are spaced out so your computer can cool down.' : 'It runs on this computer and uses all of its power for a while.'; };
     btn.onclick = () => { btn.disabled = true; S.failure = null; rememberUnits(c.units); A.startRun({ ...c.clot, tau_s: c.tau_s, ux_target: c.ux_target, stop: length === 'converge' || length === 'manual' ? { mode: length } : { mode: 'steps', size: length } }); };
     const h_ = health(); if (c.problem) info.append(h('div', { class: 'notice warn' }, c.problem)); if (h_) info.append(h_);
     panel.replaceChildren(...head, h('div', {}, h('div', { class: 'field-label' }, 'How long should it run?'), pick), info, h('div', { style: 'display:grid;gap:10px' }, btn, note)); tick();

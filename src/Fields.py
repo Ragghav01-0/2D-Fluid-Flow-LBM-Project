@@ -5,9 +5,11 @@ import argparse
 parser = argparse.ArgumentParser()
 parser.add_argument("--tau_s", type=float, default=0.884)
 parser.add_argument("--ny", type=int, default=256)
+parser.add_argument("--nx", type=int, default=None, help="channel length in cells (default: 4 * ny)")
 parser.add_argument("--ux", type=float, default=0.05)
 parser.add_argument("--severity", type=float, default=0.0)
 parser.add_argument("--max_steps", type=int, default=600000)
+parser.add_argument("--gui", action="store_true", help="show a live window (slows the run)")
 args = parser.parse_args()
 
 assert 0.7 <= args.tau_s <= 1.5, f" tau_s is {args.tau_s}, which is below the limit and would cause NaN crashes"
@@ -16,7 +18,7 @@ assert 0.0 <= args.severity <= 0.75, f" severity is {args.severity}, which would
 
 # Lattice dimensions
 ny = args.ny
-nx_preBuffer = 4 * ny
+nx_preBuffer = args.nx or 4 * ny
 
 nx = nx_preBuffer + 60
 

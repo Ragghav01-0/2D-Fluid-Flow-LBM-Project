@@ -66,6 +66,8 @@ def test_cooldown():
     assert c.update(cool, now=10)["active"], "still inside the minimum wait"
     assert c.update(hot, now=60)["active"], "past the minimum but the machine is hot"
     assert not c.update(cool, now=61)["active"], "minimum passed and machine cool"
+    c.start(100, now=0)
+    assert not c.update(system.Health(0.5, 95.0, 0.0, None, "ok", []), now=60)["active"], "other programs keep the CPU busy"
 
 
 def test_protocol():
