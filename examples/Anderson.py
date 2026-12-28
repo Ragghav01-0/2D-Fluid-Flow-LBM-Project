@@ -15,6 +15,7 @@ from Swap import swap
 from Fields import *
 
 initialize_object()
+fluid = mask.to_numpy() == 0
 
 def restart():
     initial_fluid()
@@ -40,23 +41,18 @@ def get_velocity():
 
     return (a + b) / 2
 
+def get_state():
+    return f.to_numpy()[fluid].ravel()
+
+def set_state(x):
+    full = f.to_numpy()
+    full[fluid] = x.reshape(-1, 9)
+    f.from_numpy(full)
+
 restart()
-advance(60000)
-
-ref = get_velocity()
-np.save("ref", ref)
-
-restart()
-count = 0
-last_bad = 0
-
-while count < 10000:
-    advance(99)
-    v = get_velocity()     
-    count += 100
-    error = np.linalg.norm(v - ref) / np.linalg.norm(ref)
-
-    if error >= 0.001:
-        last_bad = count
-
-print("baseline:", last_bad + 100)
+x = get_state()
+print(x.size)                              # should be 50760
+advance(100)                               # flow changes
+print(np.array_equal(get_state(), x))      # should be False
+set_state(x)                               # put the old flow back
+print(np.array_equal(get_state(), x))      # should be True
