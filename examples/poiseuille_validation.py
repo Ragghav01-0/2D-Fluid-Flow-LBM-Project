@@ -1,70 +1,85 @@
-"""Poiseuille validation at the engine's grid (1024x256): clear channel, run to steady state, compare the
-developed profile with the analytic parabola, save CSV + plot + metrics in Results/. Leaves src/ untouched.
-Usage: python examples/poiseuille_validation.py [x_probe]   (default x=1000, as in src/Graph.py)"""
-import sys, time, json
+"""Poiseuille validation: clear channel, run to steady state, compare the developed profile with the exact parabola.
+
+    python examples/poiseuille_validation.py [x_probe] [--ny 256 --tau_s 0.884 --ux 0.05 --max_steps 600000]
+
+x_probe is the column to compare (default: 25 cells before the outlet buffer, as in src/Record.py). Uses the solver's own
+kernels, stop rule and error measures; the CSV, plot and metrics go to Results/tests/poiseuille/.
+"""
+import json, sys, time
 from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
-from Fields import *                       # ti.init(cpu), nx=1024, ny=256
+# Take x_probe out first: Fields.py parses the remaining flags and rejects anything it does not know
+X = int(sys.argv.pop(1)) if len(sys.argv) > 1 and sys.argv[1].isdigit() else None
+from Fields import *
 from Initialization import initial_fluid
 from Macro import macro_update
+from Measurements import has_plateaued, poiseuille_error, poiseuille_shape_error
+from Record import measure
 from Swap import swap
-from Zou_he_inlet import zou_he_inlet, ux_target
-from Zero_Gradient_Outlet import zero_gradient_outlet
-from TRT_and_Stream import trt_and_stream
-from Convergence_Checker import Convergence_Checker
+from TRT_and_Stream import stream, collide
+from Zou_he_inlet import zou_he_inlet
+from Zou_he_outlet import zou_he_outlet
+
+if X is None:
+    X = nx_preBuffer - 25
+assert 0 <= X < nx_preBuffer, f"x_probe is {X}, but the channel only has columns 0 to {nx_preBuffer - 1}"
 
 @ti.kernel
-def poiseuille_mask():                     # same walls as examples/Poiseuille.py, plus fluid fill
+def poiseuille_mask():                     # walls only, so --severity has no effect here
     for x, y in ti.ndrange(nx, ny):
         mask[x, y] = 1.0 if (y == 0 or y == ny - 1) else 0.0
 
-X = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
-INTERVAL, TOL, MAX_STEPS = 250, 1e-5, 2_000_000
 poiseuille_mask(); initial_fluid()
 
-t0 = time.perf_counter(); n = 0; rel = 1.0
-while n < MAX_STEPS:
-    trt_and_stream(); zou_he_inlet(); zero_gradient_outlet(); swap(); macro_update(); step[None] += 1; n += 1
-    if n % INTERVAL == 0:
-        Convergence_Checker(); rel = max_diff[None] / (max_vel[None] + 1e-14)
-        if n % 10000 == 0: print(f"step {n}  rel_change {rel:.2e}  {time.perf_counter()-t0:.0f}s", flush=True)
-        if error_code[None] in (2, 4): sys.exit(f"unstable, error code {error_code[None]}")
-        if n > 2 * INTERVAL and rel < TOL: break
-converged = rel < TOL
-print(f"{'converged' if converged else 'NOT converged'} at step {n}, rel_change {rel:.2e}", flush=True)
+history, converged, t0 = [], False, time.perf_counter()     # history: (step, dp, wss)
+print(f"grid {nx}x{ny}, tau_s={tau_s}, ux_target={ux_target}, Re={Re:.1f}, x_probe={X}", flush=True)
+for n in range(max_steps + 1):
+    step[None] = n                         # the inlet ramp reads it
+    stream(); zou_he_inlet(); zou_he_outlet(); collide(); swap()
+    if n > ramp_steps and n % check_interval == 0:
+        if error_code[None] in (2, 4): sys.exit(f"unstable at step {n}, error code {error_code[None]}")
+        macro_update()
+        history.append((n, *measure(False)))
+        if n % 10000 == 0: print(f"step {n}  dp {history[-1][1]:.6e}  WSS {history[-1][2]:.6e}  {time.perf_counter()-t0:.0f}s", flush=True)
+        if has_plateaued(history, plateau_window, plateau_tol, min_steps) and error_code[None] == 0:
+            converged = True
+            break
+macro_update()
+seconds = time.perf_counter() - t0
+print(f"{'converged' if converged else 'NOT converged, do not use as data'} at step {n}", flush=True)
 
-# profile (wall nodes y=0 and y=ny-1 are solid; walls sit half a cell outside the first/last fluid node)
 v = u.to_numpy()[X, :, 0]
-y = np.arange(ny) + 0.5
-c, R = ny / 2.0, ny / 2.0
-ana = 1.5 * ux_target * (1.0 - ((y - c) / R) ** 2)
-un, ua = v[1:-1], ana[1:-1]
-l2 = np.linalg.norm(un - ua) / np.linalg.norm(ua)
-linf = np.max(np.abs(un - ua))
-cl = len(un) // 2
-cl_pct = abs(un[cl] - ua[cl]) / ua[cl] * 100
-# mean-velocity check: the inlet imposes ux_target, the analytic mean of the parabola is (2/3)*umax
+l2, linf, cl_pct = poiseuille_error(v, ux_target)
+shape_l2, fit_peak = poiseuille_shape_error(v)
 print(f"L2 relative error {l2:.5f} ({l2*100:.2f}%)  Linf {linf:.5f}  centerline {cl_pct:.2f}%")
+print(f"shape only {shape_l2:.5f} ({shape_l2*100:.3f}%)  fitted peak {fit_peak:.5f}")
 
-out = ROOT / "Results"
-np.savetxt(out / "poiseuille_1024x256_profile.csv", np.column_stack([np.arange(ny), v, ana]),
+# ux_target is the peak speed; the walls sit half a cell outside the first and last fluid rows (as in Measurements.py)
+y = np.arange(ny)
+ana = ux_target * (1.0 - ((y - (ny - 1) / 2) / ((ny - 2) / 2)) ** 2)
+
+out = ROOT / "Results" / "tests" / "poiseuille"
+out.mkdir(parents=True, exist_ok=True)
+tag = f"{nx_preBuffer}x{ny}"
+np.savetxt(out / f"profile_{tag}.csv", np.column_stack([y, v, ana])[1:-1],     # fluid rows only
            delimiter=",", header="y,u_lbm,u_analytical", comments="", fmt="%.6f")
-json.dump(dict(grid=[nx, ny], x_probe=X, tau_s=tau_s, ux_target=ux_target, steps=n, converged=bool(converged),
-               rel_change=float(rel), l2_relative_error=float(l2), linf_abs_error=float(linf),
-               centerline_error_pct=float(cl_pct), runtime_s=round(time.perf_counter() - t0, 1)),
-          open(out / "poiseuille_1024x256_metrics.json", "w"), indent=2)
+with open(out / f"metrics_{tag}.json", "w") as file:
+    json.dump(dict(grid=[nx, ny], x_probe=X, tau_s=tau_s, ux_target=ux_target, Re=Re, steps=n, converged=converged,
+                   l2_relative_error=l2, linf_abs_error=linf, centerline_error_pct=cl_pct,
+                   shape_l2=shape_l2, fit_peak=fit_peak, runtime_s=round(seconds, 1)), file, indent=2)
 
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 fig, ax = plt.subplots(figsize=(6, 5))
-ax.plot(ana, y, "g-.", label="Analytical")
-ax.plot(v, y, "k-", label="LBM")
+ax.plot(v[1:-1], y[1:-1], "k-", label="LBM")
+ax.plot(ana[1:-1], y[1:-1], "g-.", label="Analytical")
 ax.set_xlabel("Velocity (lattice units)"); ax.set_ylabel("Height (lattice units)")
-ax.set_title(f"Poiseuille flow, {nx}x{ny}, x={X}")
-ax.text(0.03, 0.05, f"L2 relative error = {l2:.5f} ({l2*100:.2f}%)\nL∞ = {linf:.5f}\nsteps = {n}",
-        transform=ax.transAxes, fontsize=9, bbox=dict(fc="white", ec="0.7"))
+ax.set_title(f"Poiseuille flow, {tag}, x={X}")
+ax.text(0.03, 0.5, f"L2 relative error = {l2*100:.2f}%\nshape only = {shape_l2*100:.3f}%\nL∞ = {linf:.5f}\nsteps = {n}",
+        transform=ax.transAxes, va="center", fontsize=9, bbox=dict(fc="white", ec="0.7"))
 ax.legend(loc="upper right"); fig.tight_layout()
-fig.savefig(out / "poiseuille_1024x256.png", dpi=200)
+fig.savefig(out / f"plot_{tag}.png", dpi=200)
+print(f"saved to {out}")
