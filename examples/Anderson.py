@@ -49,10 +49,48 @@ def set_state(x):
     full[fluid] = x.reshape(-1, 9)
     f.from_numpy(full)
 
+def anderson(Gs, Rs):
+    if len(Rs) == 1:
+        return Gs[-1]
+
+    dR = np.diff(np.array(Rs), axis=0).T
+    dG = np.diff(np.array(Gs), axis=0).T
+
+    gamma = np.linalg.lstsq(dR, Rs[-1], rcond=None)[0]
+
+    return Gs[-1] - (dG @ gamma)
+
 restart()
+advance(60000)
+
+ref = get_velocity()
+np.save("ref", ref)
+
+restart()
+count = 0
+last_bad = 0
+Gs = []
+Rs = []
 x = get_state()
-print(x.size)                              # should be 50760
-advance(100)                               # flow changes
-print(np.array_equal(get_state(), x))      # should be False
-set_state(x)                               # put the old flow back
-print(np.array_equal(get_state(), x))      # should be True
+
+while count < 5000:
+    advance(51)
+    count += 51
+    g = get_state()
+    r = g - x
+    v = get_velocity()
+    error = np.linalg.norm(v - ref) / np.linalg.norm(ref)
+
+    if error >= 0.001:
+        last_bad = count
+
+    Gs.append(g)
+    Rs.append(r)
+    Gs = Gs[-11:]
+    Rs = Rs[-11:]
+
+    x = anderson(Gs, Rs)
+    set_state(x)
+    print(f"count: {count} and error: {error}")
+
+print(last_bad + 51)
