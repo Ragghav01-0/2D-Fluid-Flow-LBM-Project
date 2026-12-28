@@ -39,3 +39,24 @@ def get_velocity():
     b = u.to_numpy()
 
     return (a + b) / 2
+
+restart()
+advance(60000)
+
+ref = get_velocity()
+np.save("ref", ref)
+
+restart()
+count = 0
+last_bad = 0
+
+while count < 10000:
+    advance(99)
+    v = get_velocity()     
+    count += 100
+    error = np.linalg.norm(v - ref) / np.linalg.norm(ref)
+
+    if error >= 0.001:
+        last_bad = count
+
+print("baseline:", last_bad + 100)
