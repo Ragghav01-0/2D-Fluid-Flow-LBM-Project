@@ -43,6 +43,7 @@ The same files are the hosted site. There, or with `?demo`, nothing can be run: 
 ```bash
 python3 web/tests/test_physics.py            # geometry, limits, metrics, cooldown, protocol, JS/Python parity
 python3 web/tests/test_server_contract.py    # real server + worker over a WebSocket (short run)
+node web/tests/test_home_scroll.mjs           # Home: no obstacle is skipped by fast scrolling; the obstacle menu
 python3 web/tests/bench_stream.py            # streaming overhead (≈ 4 min)
 python3 web/tests/sweep_safe_range.py --check  # worst corners of the allowed region stay stable (≈ 8 min; add --shapes for only the cylinder, step and wing)
 ```
