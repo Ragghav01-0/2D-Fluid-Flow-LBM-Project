@@ -223,6 +223,42 @@ $$
 - **Inertia is a main reason.** Without inertia, four times the speed would need four times the pressure. In a separate test at 50% blockage on a 512 × 128 grid, it needed 5.8 times.
 - **The flow also separates.** From 30% blockage, a region of reversed flow appears behind the bump and grows with blockage. Lubrication theory cannot describe it.
 
+## Early test: reaching steady flow faster
+
+Normally the solver reaches steady flow by stepping forward until nothing changes. Anderson acceleration uses the last few saved flows to jump closer to the final steady flow. In my test, it combines the last 11 saved flows every 51 steps.
+
+![Error against solver steps for the normal solver and Anderson acceleration, on two grids](Analysis/figures/anderson_convergence.png)
+
+*Error against solver steps on two grids. Each dot marks where the error drops below 0.1% and stays there. I stopped the Anderson runs at about 8,000 steps.*
+
+| Grid | Normal | Anderson | Fewer steps | Faster in time |
+|---|---|---|---|---|
+| 188 × 32 | 7,600 steps, 1.26 s | 1,326 steps, 0.33 s | 5.7× | 3.8× |
+| 316 × 64 | 23,900 steps, 5.44 s | 4,335 steps, 2.10 s | 5.5× | 2.6× |
+
+The grid lengths include a 60-cell buffer at the outlet. The times leave out the error checks.
+
+**What counts as settled?** I compared the velocity with a reference run of 60,000 steps. The flow is settled when the error drops below 0.1% and stays there.
+
+**Does the target matter?** Yes. Anderson acceleration needed about 4 to 6 times fewer steps, depending on the target:
+
+| Error target | 1% | 0.1% | 0.07% |
+|---|---|---|---|
+| Fewer steps, 188 × 32 | 4.2× | 5.7× | 5.1× |
+| Fewer steps, 316 × 64 | 3.9× | 5.5× | 3.8× |
+
+**Limits.** I have only tested one straight channel on two small grids, using 64-bit numbers on an Apple M4 CPU. Part of the cost of each jump comes from copying data between Taichi and NumPy. The time gain is smaller on the larger grid because the jumps cost more there.
+
+To repeat the test, activate the environment and run:
+
+```bash
+python examples/Anderson.py --ny 32
+python examples/Anderson.py --ny 64
+python Analysis/anderson_plot.py      # draws the figure from the two runs
+```
+
+The first run on each grid also makes the 60,000-step reference.
+
 ## Performance
 
 | Grid (length × height) | Million cell updates per second |
@@ -312,12 +348,14 @@ If `taichi` cannot be found, run `./install.sh` and start the solver with `./run
 src/        the solver: collision, streaming, boundaries, measurements
 Analysis/   scripts that turn saved runs into the figures on this page
 web/        web interface and the local server that runs the solver
-examples/   the cylinder benchmark, and early test geometries kept for reference
+examples/   the cylinder benchmark, the Anderson acceleration test (Anderson.py), and early test geometries kept for reference
 ```
 
 ## My role and use of AI
 
 I wrote the solver in `src/`: the streaming and boundary kernels, the instability detection, the main loop, and the final version of the collision kernel. A collaborator, credited in the commit history, wrote the first BGK and TRT versions of the collision kernel. I used AI tools to help find logic and physics errors while building the solver.
+
+I wrote the Anderson acceleration loop with step-by-step guidance from AI. AI wrote its timing code and the graph script.
 
 The code that saves results to CSV files (`src/Record.py`), the analysis scripts in `Analysis/`, the cylinder benchmark script and the web interface in `web/` were built with AI.
 
