@@ -23,7 +23,7 @@ const LESSONS = [
     ['The Experiment page', 'It answers at once by blending flows that were worked out beforehand. For now those come from a small test calculation, so treat the numbers as approximate.'],
     ['The simulator', 'It works the flow out from scratch on your own computer. It takes longer, and its answer is the better one once the flow has settled.']]],
   ['How we know it is right', 'The simulator, checked against exact answers. The instant estimates are not checked this way.', [
-    ['Exact flow', 'In a straight channel, the exact speed profile is a parabola (Poiseuille flow). The simulator matched it to within 0.03% on four grid sizes.'],
+    ['Exact flow', 'In a straight channel, the exact speed profile is a parabola (Poiseuille flow). On the finest of four grids, the simulated speeds were 0.25% off. Most of that comes from the fluid getting very slightly less dense along the channel. The shape of the profile alone matched to about 0.03% on every grid.'],
     ['Viscosity and mass', 'Pressure drop scaled with viscosity to within 1%, and the flow in matched the flow out to within 0.03%.'],
     ['Grid checks', 'Repeating runs on coarser and finer grids changed the pressure drop by less than 0.25%.']]],
   ['Where simple theory fails', 'Lubrication theory against the simulator.', [
@@ -45,7 +45,7 @@ const LESSONS = [
 
 // The lesson a science judge asks about first; its numbers come from the lesson text above.
 const FEATURE = 'How we know it is right';
-const CHECKS = [['0.03%', 'from the exact straight-channel flow'], ['1%', 'pressure drop scaling with viscosity'], ['0.25%', 'change on coarser and finer grids']];
+const CHECKS = [['0.25%', 'from the exact straight-channel flow'], ['1%', 'pressure drop scaling with viscosity'], ['0.25%', 'change on coarser and finer grids']];
 
 export function mount(el, ctx, _n, [which]) {
   const open = (title, steps) => {

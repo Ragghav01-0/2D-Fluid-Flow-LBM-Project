@@ -2,7 +2,7 @@
 
 ENSKOG simulates how a fluid moves through a channel and around obstacles. It runs from the terminal or from a web interface, and records the velocity field, pressure drop and wall shear stress of every run.
 
-**Author:** Ragghav Karunagaran, high school student, age 16 <!-- add your email here: | **Contact:** name@example.com -->
+**Author:** Ragghav Karunagaran, high school student <!-- add your email here: | **Contact:** name@example.com -->
 
 **Live demo:** [enskoglbm.vercel.app](https://enskoglbm.vercel.app/) (the full solver runs on your own computer, see [Running it](#running-it))
 
@@ -372,4 +372,7 @@ Thank you to Dr. Mathias J. Krause of [OpenLB](https://www.openlb.net/), an open
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE), except for these third-party files, which keep their own licenses:
+
+- GSAP (`web/ui/js/vendor/gsap.mjs`): [GreenSock's standard license](https://gsap.com/standard-license)
+- Inter font (`web/ui/fonts/inter-latin.woff2`): [SIL Open Font License 1.1](web/ui/fonts/OFL.txt)
