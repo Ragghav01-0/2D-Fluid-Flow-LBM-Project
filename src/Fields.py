@@ -1,5 +1,9 @@
+import os
 import taichi as ti
-ti.init(arch=ti.cpu)
+
+# 32-bit numbers by default; LBM_F64=1 switches the flow fields to 64-bit
+REAL = ti.f64 if os.environ.get("LBM_F64") == "1" else ti.f32
+ti.init(arch=ti.cpu, default_fp=REAL)
 
 import argparse
 parser = argparse.ArgumentParser()
@@ -24,11 +28,11 @@ nx = nx_preBuffer + 60
 
 
 # discrete velocities(f) + buffers, density(rho) and velocity(u)
-f = ti.Vector.field(9, dtype=ti.f32, shape=(nx, ny))
-f_new = ti.Vector.field(9, dtype=ti.f32, shape=(nx, ny))
-f_pull = ti.Vector.field(9, dtype=ti.f32, shape=(nx,ny))
-rho = ti.field(dtype=ti.f32, shape=(nx, ny))
-u = ti.Vector.field(2, dtype=ti.f32, shape=(nx, ny))
+f = ti.Vector.field(9, dtype=REAL, shape=(nx, ny))
+f_new = ti.Vector.field(9, dtype=REAL, shape=(nx, ny))
+f_pull = ti.Vector.field(9, dtype=REAL, shape=(nx,ny))
+rho = ti.field(dtype=REAL, shape=(nx, ny))
+u = ti.Vector.field(2, dtype=REAL, shape=(nx, ny))
 
 # weights(w)
 w = (4/9, 1/9, 1/9, 1/9, 1/9, 1/36, 1/36, 1/36, 1/36)
@@ -74,11 +78,11 @@ is_unstable = ti.field(dtype=ti.i32, shape=())
 error_code = ti.field(dtype=ti.i32, shape=())
 err_x = ti.field(dtype=ti.i32, shape=())
 err_y = ti.field(dtype=ti.i32, shape=())
-err_rho = ti.field(dtype=ti.f32, shape=())
-err_u2 = ti.field(dtype=ti.f32, shape=())
-err_ux = ti.field(dtype=ti.f32, shape=())
-err_uy = ti.field(dtype=ti.f32, shape=())
-err_f_pop = ti.field(dtype=ti.f32, shape=(9,))
+err_rho = ti.field(dtype=REAL, shape=())
+err_u2 = ti.field(dtype=REAL, shape=())
+err_ux = ti.field(dtype=REAL, shape=())
+err_uy = ti.field(dtype=REAL, shape=())
+err_f_pop = ti.field(dtype=REAL, shape=(9,))
 
 # Initialize_Object.py variables
 cx, cy = 93, 93

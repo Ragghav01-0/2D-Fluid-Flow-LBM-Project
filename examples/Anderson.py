@@ -1,9 +1,13 @@
+import csv
+import os
 import sys
 import numpy as np
 from pathlib import Path
+import time
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
+os.environ["LBM_F64"] = "1"      # must be set before Fields.py is imported
 
 from Initialization import initial_fluid
 from Initialize_Object import initialize_object
@@ -60,37 +64,86 @@ def anderson(Gs, Rs):
 
     return Gs[-1] - (dG @ gamma)
 
-restart()
-advance(60000)
+# ---------- reference: made once per grid size, then loaded ----------
+ref_file = ROOT / f"ref_{ny}.npy"
+if ref_file.exists():
+    ref = np.load(ref_file)
+else:
+    print("making reference...", flush=True)
+    restart()
+    advance(60000)
+    ref = get_velocity()
+    np.save(ref_file, ref)
 
-ref = get_velocity()
-np.save("ref", ref)
+history = []
 
+# ---------- normal solver ----------
 restart()
+solve_time = 0
+count = 0
+last_bad = 0
+
+while count < 30000:
+    t = time.perf_counter()
+    advance(99)
+    ti.sync()
+    solve_time += time.perf_counter() - t
+
+    v = get_velocity()
+    count += 100
+    error = np.linalg.norm(v - ref) / np.linalg.norm(ref)
+    if error >= 0.001:
+        last_bad = count
+    history.append(("normal", count, error))
+
+normal_steps = last_bad + 100
+normal_time = solve_time * normal_steps / count
+
+# ---------- Anderson ----------
+restart()
+solve_time = 0
 count = 0
 last_bad = 0
 Gs = []
 Rs = []
 x = get_state()
 
-while count < 5000:
+while count < 8000:
+    t = time.perf_counter()
     advance(51)
-    count += 51
     g = get_state()
     r = g - x
+    solve_time += time.perf_counter() - t
+
+    count += 51
     v = get_velocity()
     error = np.linalg.norm(v - ref) / np.linalg.norm(ref)
-
     if error >= 0.001:
         last_bad = count
+    history.append(("anderson", count, error))
 
+    t = time.perf_counter()
     Gs.append(g)
     Rs.append(r)
     Gs = Gs[-11:]
     Rs = Rs[-11:]
-
     x = anderson(Gs, Rs)
     set_state(x)
-    print(f"count: {count} and error: {error}")
+    ti.sync()
+    solve_time += time.perf_counter() - t
 
-print(last_bad + 51)
+anderson_steps = last_bad + 51
+anderson_time = solve_time * anderson_steps / count
+
+# ---------- results ----------
+print("grid height:", ny)
+print("normal:  ", normal_steps, "steps,", round(normal_time, 2), "seconds")
+print("Anderson:", anderson_steps, "steps,", round(anderson_time, 2), "seconds")
+print("times faster:", round(normal_time / anderson_time, 2))
+
+results = ROOT / "Results"
+results.mkdir(exist_ok=True)
+with open(results / f"anderson_ny{ny}.csv", "w", newline="") as file:
+    writer = csv.writer(file)
+    writer.writerow(["method", "count", "error"])
+    writer.writerows(history)

@@ -219,6 +219,7 @@ venvAnimation.sh
 
 # Simulation output
 Results/
+ref*.npy
 
 # Private solver documentation
 docs/
