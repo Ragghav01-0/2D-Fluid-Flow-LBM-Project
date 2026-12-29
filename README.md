@@ -359,6 +359,10 @@ I wrote the Anderson acceleration loop with step-by-step guidance from AI. AI wr
 
 The code that saves results to CSV files (`src/Record.py`), the analysis scripts in `Analysis/`, the cylinder benchmark script and the web interface in `web/` were built with AI.
 
+## Acknowledgments
+
+Thank you to Dr. Mathias J. Krause of [OpenLB](https://www.openlb.net/), an open-source lattice-Boltzmann project, and Dr. Cyrus Aidun of the Georgia Institute of Technology for their help.
+
 ## References
 
 1. T. Krüger et al., *The Lattice Boltzmann Method: Principles and Practice*, Springer, 2017.
